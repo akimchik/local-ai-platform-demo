@@ -1,0 +1,28 @@
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Container runtime state
+data/
+mcp-server/state/runtime/
+
+# Generated demo outputs (keep .gitkeep placeholders)
+workspace/infra/generated/*.bicep
+workspace/apps/generated/*.yaml
+workspace/apps/generated/*.yml
+workspace/reports/*.md
+workspace/reports/*.csv
+workspace/reports/*.jsonl
+workspace/reports/eval-raw/
+
+# OS & Python artifacts
+.DS_Store
+__pycache__/
+*.pyc
+*.pyo
+
+# Binary archives (prohibited in Git)
+*.zip
+*.tar.gz
+*.tgz
