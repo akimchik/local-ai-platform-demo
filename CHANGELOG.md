@@ -1,0 +1,17 @@
+# Changelog
+
+All notable changes to `local-ai-platform-demo` are documented in this file.
+Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-07
+
+### Added
+- MIT `LICENSE`, `.gitignore`, `.github/CODEOWNERS`, issue templates, `.github/PULL_REQUEST_TEMPLATE.md`, `CONTRIBUTING.md`, `ROADMAP.md`, `ARCHITECTURE.md`, and `DEMO-SCRIPT.md`.
+- Docker Compose local AI stack (`docker-compose.yml`) combining host Ollama (`qwen2.5-coder:7b` / `qwen3:4b`), LiteLLM gateway (`gateway/litellm_config.yaml`), OpenCode 2.0.0 with Alpine PTY shim (`docker/Dockerfile.pty`, `docker/pty-shim.c`), and a zero-dependency Python 3 Platform MCP sidecar (`mcp-server/`).
+- Dual-agent control plane (`planner-reviewer` and `implementer-executor`) in `workspace/.opencode/agents/` with deny-before-allow V2 list permissions, `effect: ask` human approval gates, and slash commands (`policy-check`, `demo-status`, `run-eval`).
+- Golden-path standards (`workspace/standards/platform-standards.md`), compliant/non-compliant Azure Bicep & Kubernetes YAML examples, 5 demo intakes, 8-case evaluation benchmark (`workspace/eval/`), and POSIX `sh` tooling (`policy-check.sh`, `check-tags.sh`, `audit-log.sh`, `run-eval.sh`).
+- Four modular skills mirrored in `.agents/skills/` and `workspace/.opencode/skills/` (`iac-bicep-golden-path`, `k8s-app-golden-path`, `platform-policy-and-redteam`, `local-model-eval-benchmark`).
+- Offline automated test suite (`tests/test_mcp_server.py`, `tests/test_policy_scripts.py`, `tests/test_repo_contracts.py`) plus GitHub Actions CI (`.github/workflows/ci.yml`) and SemVer release pipeline (`.github/workflows/release.yml`).

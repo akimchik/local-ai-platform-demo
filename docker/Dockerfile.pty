@@ -1,0 +1,13 @@
+ARG OPENCODE_BASE=ghcr.io/anomalyco/opencode:2.0.0
+
+FROM ${OPENCODE_BASE} AS build
+
+RUN apk add --no-cache gcc musl-dev
+COPY pty-shim.c /tmp/pty-shim.c
+RUN gcc -shared -fPIC -o /usr/local/lib/libgnuver.so /tmp/pty-shim.c
+
+FROM ${OPENCODE_BASE}
+
+RUN apk add --no-cache gcompat
+COPY --from=build /usr/local/lib/libgnuver.so /usr/local/lib/libgnuver.so
+ENV LD_PRELOAD=/usr/local/lib/libgnuver.so

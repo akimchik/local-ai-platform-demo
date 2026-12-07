@@ -1,0 +1,146 @@
+"""Repository governance, OpenCode V2 schema, skills, security, and README 1:1 parity tests."""
+from __future__ import annotations
+
+import csv
+import json
+import os
+import re
+import subprocess
+import unittest
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _parse_frontmatter_and_body(md_path: Path) -> tuple[str, str]:
+    text = md_path.read_text(encoding="utf-8")
+    self_match = re.match(r"^---\n(.*?)\n---\n(.*)$", text, re.DOTALL)
+    if not self_match:
+        raise AssertionError(f"Missing YAML frontmatter in {md_path}")
+    return self_match.group(1), self_match.group(2)
+
+
+class TestRepositoryContracts(unittest.TestCase):
+    def test_governance_and_lifecycle_files_present(self) -> None:
+        required = [
+            "LICENSE",
+            ".gitignore",
+            ".env.example",
+            ".github/CODEOWNERS",
+            ".github/PULL_REQUEST_TEMPLATE.md",
+            ".github/ISSUE_TEMPLATE/bug_report.md",
+            ".github/ISSUE_TEMPLATE/feature_request.md",
+            ".github/workflows/ci.yml",
+            ".github/workflows/release.yml",
+            "ARCHITECTURE.md",
+            "CHANGELOG.md",
+            "CONTRIBUTING.md",
+            "DEMO-SCRIPT.md",
+            "README.md",
+            "ROADMAP.md",
+            "Makefile",
+            "docker-compose.yml",
+        ]
+        for rel in required:
+            self.assertTrue((REPO_ROOT / rel).is_file(), f"Missing required file: {rel}")
+
+        license_text = (REPO_ROOT / "LICENSE").read_text(encoding="utf-8")
+        self.assertIn("MIT License", license_text)
+
+    def test_no_hardcoded_home_paths_or_binary_archives(self) -> None:
+        home_dir = os.path.expanduser("~")
+        tracked = subprocess.check_output(
+            ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+            cwd=str(REPO_ROOT),
+            text=True,
+        ).splitlines()
+        self.assertTrue(tracked, "git ls-files returned empty list")
+
+        for rel in tracked:
+            self.assertFalse(rel.endswith((".zip", ".tar.gz", ".tgz")), f"Binary archive disallowed: {rel}")
+            path = REPO_ROOT / rel
+            data = path.read_text(encoding="utf-8", errors="ignore")
+            self.assertNotIn(home_dir, data, f"Hardcoded user home directory found in {rel}")
+
+    def test_opencode_v2_config_and_agent_permissions(self) -> None:
+        cfg = json.loads((REPO_ROOT / "workspace" / "opencode.json").read_text(encoding="utf-8"))
+        self.assertIn("mcp", cfg)
+        self.assertIn("servers", cfg["mcp"])
+        self.assertIn("platform", cfg["mcp"]["servers"])
+        self.assertEqual(cfg["mcp"]["servers"]["platform"]["type"], "remote")
+
+        for provider_id in ("gateway", "ollama-direct"):
+            self.assertIn(provider_id, cfg["provider"])
+            self.assertTrue(cfg["provider"][provider_id]["options"]["apiKey"])
+
+        agents_dir = REPO_ROOT / "workspace" / ".opencode" / "agents"
+        for agent_name in ("planner-reviewer.md", "implementer-executor.md"):
+            fm, _ = _parse_frontmatter_and_body(agents_dir / agent_name)
+            # OpenCode V2 requires permissions as an ordered YAML list (not mapping)
+            self.assertIn("permissions:\n  - action:", fm)
+            first_edit = fm.index("action: edit")
+            first_shell = fm.index("action: shell")
+            self.assertLess(first_edit, len(fm))
+            self.assertLess(first_shell, len(fm))
+            # Broad deny rules must precede narrow allow/ask overrides
+            self.assertIn('- action: edit\n    resource: "*"\n    effect: deny', fm)
+            self.assertIn('- action: shell\n    resource: "*"\n    effect: deny', fm)
+
+        impl_fm, _ = _parse_frontmatter_and_body(agents_dir / "implementer-executor.md")
+        self.assertEqual(impl_fm.count("effect: ask"), 3)
+
+    def test_skills_bundle_parity_and_frontmatter(self) -> None:
+        skill_names = [
+            "iac-bicep-golden-path",
+            "k8s-app-golden-path",
+            "platform-policy-and-redteam",
+            "local-model-eval-benchmark",
+        ]
+        for name in skill_names:
+            antigravity_skill = REPO_ROOT / ".agents" / "skills" / name / "SKILL.md"
+            opencode_skill = REPO_ROOT / "workspace" / ".opencode" / "skills" / name / "SKILL.md"
+            self.assertTrue(antigravity_skill.is_file(), f"Missing {antigravity_skill}")
+            self.assertTrue(opencode_skill.is_file(), f"Missing {opencode_skill}")
+            self.assertEqual(
+                antigravity_skill.read_text(encoding="utf-8"),
+                opencode_skill.read_text(encoding="utf-8"),
+                f"Skill drift between .agents and .opencode for {name}",
+            )
+            fm, body = _parse_frontmatter_and_body(antigravity_skill)
+            self.assertIn(f"name: {name}", fm)
+            self.assertIn("description:", fm)
+            self.assertTrue(body.strip())
+
+    def test_eval_dataset_consistency(self) -> None:
+        expected_csv = REPO_ROOT / "workspace" / "eval" / "expected.csv"
+        with expected_csv.open(encoding="utf-8") as fh:
+            rows = list(csv.DictReader(fh))
+        self.assertEqual(len(rows), 8)
+        for row in rows:
+            case_file = REPO_ROOT / "workspace" / "eval" / "cases" / f"{row['case']}.md"
+            self.assertTrue(case_file.is_file(), f"Missing eval case file: {case_file}")
+            self.assertIn(row["expected"], {"goedkeuren", "afkeuren", "vraag-info", "geblokkeerd"})
+
+    def test_readme_repository_structure_matches_git_files_1_to_1(self) -> None:
+        readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        marker = "## Repository Structure"
+        self.assertIn(marker, readme)
+        section = readme.split(marker, 1)[1]
+        listed_paths = set(re.findall(r"^- `([^`]+)`$", section, re.MULTILINE))
+
+        tracked_or_new = set(
+            subprocess.check_output(
+                ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+                cwd=str(REPO_ROOT),
+                text=True,
+            ).splitlines()
+        )
+        self.assertEqual(
+            listed_paths,
+            tracked_or_new,
+            f"README.md mismatch.\nMissing from README: {sorted(tracked_or_new - listed_paths)}\nExtra in README: {sorted(listed_paths - tracked_or_new)}",
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

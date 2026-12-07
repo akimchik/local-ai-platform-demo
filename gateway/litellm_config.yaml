@@ -1,0 +1,41 @@
+model_list:
+  # Primary laptop-safe coding + tool-calling model (~4.7 GB, non-thinking)
+  - model_name: local-coder
+    litellm_params:
+      model: ollama_chat/qwen2.5-coder:7b
+      api_base: os.environ/OLLAMA_API_BASE
+      temperature: 0.1
+      extra_body:
+        options:
+          num_ctx: 16384
+
+  # Ultra-light fallback model (~2.6 GB) for 16 GB machines or fast triage
+  - model_name: local-fast
+    litellm_params:
+      model: ollama_chat/qwen3:4b
+      api_base: os.environ/OLLAMA_API_BASE
+      temperature: 0.1
+      extra_body:
+        options:
+          num_ctx: 16384
+
+  # Enterprise scale-up pattern (uncomment when targeting an on-prem vLLM server):
+  # - model_name: enterprise-coder
+  #   litellm_params:
+  #     model: openai/Qwen/Qwen2.5-Coder-32B-Instruct
+  #     api_base: os.environ/ENTERPRISE_VLLM_BASE_URL
+  #     api_key: os.environ/ENTERPRISE_VLLM_API_KEY
+
+  # Optional cloud fallback (uncomment when routing to private cloud):
+  # - model_name: cloud-fallback
+  #   litellm_params:
+  #     model: openai/deepseek-v4.1-flash
+  #     api_base: os.environ/CLOUD_API_BASE
+  #     api_key: os.environ/CLOUD_API_KEY
+
+litellm_settings:
+  drop_params: true
+  request_timeout: 120
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
