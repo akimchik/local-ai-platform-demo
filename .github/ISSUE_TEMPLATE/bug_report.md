@@ -11,7 +11,7 @@ assignees: akimchik
 
 ## Environment
 - OS / Chip: (e.g. macOS Apple Silicon M4 Pro 24GB)
-- Model / Provider: (e.g. ollama/ministral-3:14b via LiteLLM)
+- Model / Provider: (e.g. ollama/qwen3-coder:30b via LiteLLM)
 
 ## Steps to Reproduce
 1. Run ...

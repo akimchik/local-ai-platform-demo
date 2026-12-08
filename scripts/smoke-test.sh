@@ -191,10 +191,10 @@ done
 echo "[OK]   OpenCode registered providers: gateway, ollama-direct"
 
 oc_models=$(curl --noproxy 127.0.0.1,localhost -sf -u "opencode:${PW}" "http://127.0.0.1:${OPENCODE_PORT}/api/model")
-for tok in local-coder "Ministral 3 14B (Gateway)"; do
+for tok in local-coder "Qwen 3 Coder 30B MoE (Gateway)" local-fast "Llama 3.1 8B Fast (Gateway)"; do
   printf '%s' "$oc_models" | grep -qF "$tok" || { echo "[FAIL] OpenCode missing model '$tok': $oc_models" >&2; dump_diagnostics; exit 1; }
 done
-echo "[OK]   OpenCode registered primary model: local-coder (Ministral 3 14B (Gateway))"
+echo "[OK]   OpenCode registered local-coder (Qwen 3 Coder 30B MoE) and local-fast (Llama 3.1 8B Fast)"
 
 oc_mcp=$(curl --noproxy 127.0.0.1,localhost -sf -u "opencode:${PW}" "http://127.0.0.1:${OPENCODE_PORT}/api/mcp")
 printf '%s' "$oc_mcp" | grep -q '"platform"' || { echo "[FAIL] OpenCode missing platform MCP server: $oc_mcp" >&2; dump_diagnostics; exit 1; }

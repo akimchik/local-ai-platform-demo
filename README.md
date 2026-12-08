@@ -15,11 +15,11 @@ Silicon M4 Pro without model swapping or external infrastructure).
 ```sh
 cd local-ai-platform-demo
 make help        # Lists all documented targets
-make bootstrap   # Creates .env, starts Ollama (16k ctx, Flash Attn), pulls ministral-3:14b
+make bootstrap   # Creates .env, starts Ollama (16k ctx, Flash Attn), pulls qwen3-coder:30b
 make up          # Builds & starts OpenCode (:4011), LiteLLM (:4000), Platform MCP (:8080)
 ```
 
-Open `http://localhost:4011` in a clean/Incognito browser window (`opencode` / password in `.env`), select `/workspace`, toggle **`Ministral 3 14B (Gateway)`** ON under **Settings -> Models**, enable **Settings -> Advanced -> Show agent**, and follow [DEMO-SCRIPT.md](./DEMO-SCRIPT.md).
+Open `http://localhost:4011` in a clean/Incognito browser window (`opencode` / password in `.env`), select `/workspace`, toggle **`Qwen 3 Coder 30B MoE (Gateway)`** (or **`Llama 3.1 8B Fast (Gateway)`** on 16–24 GB hosts) ON under **Settings -> Models**, enable **Settings -> Advanced -> Show agent**, and follow [DEMO-SCRIPT.md](./DEMO-SCRIPT.md).
 
 ---
 
@@ -27,7 +27,7 @@ Open `http://localhost:4011` in a clean/Incognito browser window (`opencode` / p
 
 | Layer | Technology Used | Details |
 | --- | --- | --- |
-| **Local Inference** | Ollama (`ministral-3:14b`, optional `qwen3:4b`) | Native tool-calling 14B model (~9.1 GB) at `16384` context and `q8_0` KV cache delivers reliable structured MCP/tool execution on 24 GB laptops (`0` swap). |
+| **Local Inference** | Ollama (`qwen3-coder:30b` MoE, `llama3.1:latest` fallback) | `30B-A3B` MoE activates only 3.3B params/token for 30B coding quality + native `tool_calls` at `~29 tok/s` on 32 GB+ Macs (use 3-bit quant or `llama3.1:latest` 4.9 GB fallback on 16–24 GB hosts). |
 | **Model Gateway** | LiteLLM Proxy (`gateway/litellm_config.yaml`) | Exposes `gateway/local-coder` and `gateway/local-fast`; swap to enterprise `vLLM` or internal endpoints with 1 env var. |
 | **Agent Runtime** | OpenCode 2.0.0 (`docker/Dockerfile.pty` + `pty-shim.c`) | Web UI + headless `opencode run` CLI with glibc PTY shim on Alpine and `mcp.servers` integration. |
 | **Tool Sidecar** | Python 3 Stdlib MCP Server (`mcp-server/mcp_core.py`) | Zero-dependency Streamable HTTP JSON-RPC 2.0 server (`list_teams`, `list_resources`, `get_tags`, `validate_golden_path`, `trigger_pipeline_dry_run`, `create_ticket`), Bearer auth, `429` rate limit, path-traversal guard, and immutable `calls.jsonl`. |

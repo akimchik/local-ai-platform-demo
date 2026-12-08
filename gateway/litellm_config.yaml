@@ -1,18 +1,18 @@
 model_list:
-  # Primary laptop-safe coding + native tool-calling model (~9.1 GB, fits 24 GB RAM)
+  # Primary MoE coding + native tool-calling model (30B-A3B, 3.3B active, ~29 tok/s on 32 GB M4; use 3-bit quant on 24 GB Macs)
   - model_name: local-coder
     litellm_params:
-      model: ollama_chat/ministral-3:14b
+      model: ollama_chat/qwen3-coder:30b
       api_base: os.environ/OLLAMA_API_BASE
       temperature: 0.1
       extra_body:
         options:
           num_ctx: 16384
 
-  # Ultra-light fallback model (~2.6 GB) for 16 GB machines or fast triage
+  # Lightweight 8B native tool-calling fallback (~4.9 GB, fits 16-24 GB laptops cleanly)
   - model_name: local-fast
     litellm_params:
-      model: ollama_chat/qwen3:4b
+      model: ollama_chat/llama3.1:latest
       api_base: os.environ/OLLAMA_API_BASE
       temperature: 0.1
       extra_body:

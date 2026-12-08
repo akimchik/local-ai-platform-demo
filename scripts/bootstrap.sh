@@ -1,5 +1,5 @@
 #!/bin/sh
-# bootstrap.sh — Prepare host Ollama (14B native tool-calling model), .env, and runtime dirs.
+# bootstrap.sh — Prepare host Ollama (30B-A3B MoE coder + 8B fallback), .env, and runtime dirs.
 # Supports --dry-run for safe preflight verification without pulling models or mutating files.
 
 set -eu
@@ -26,8 +26,8 @@ done
 ROOT_DIR=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT_DIR"
 
-PRIMARY_MODEL="${PRIMARY_LOCAL_MODEL:-ministral-3:14b}"
-FAST_MODEL="${FAST_LOCAL_MODEL:-qwen3:4b}"
+PRIMARY_MODEL="${PRIMARY_LOCAL_MODEL:-qwen3-coder:30b}"
+FAST_MODEL="${FAST_LOCAL_MODEL:-llama3.1:latest}"
 
 echo "==> Bootstrapping local-ai-platform-demo (dry_run=$DRY_RUN)"
 
