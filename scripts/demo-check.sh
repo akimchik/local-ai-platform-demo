@@ -1,7 +1,38 @@
 #!/bin/sh
 # demo-check.sh — Verify live local runtime endpoints (Ollama, LiteLLM, Platform MCP, OpenCode).
+# Usage: sh scripts/demo-check.sh [--wait] [--attempts N] [--interval SECONDS]
 
 set -eu
+
+WAIT_ATTEMPTS=1
+WAIT_INTERVAL=2
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --wait)
+      WAIT_ATTEMPTS=30
+      ;;
+    --attempts)
+      shift
+      [ "$#" -gt 0 ] || { echo "Missing value for --attempts" >&2; exit 2; }
+      WAIT_ATTEMPTS="$1"
+      ;;
+    --interval)
+      shift
+      [ "$#" -gt 0 ] || { echo "Missing value for --interval" >&2; exit 2; }
+      WAIT_INTERVAL="$1"
+      ;;
+    -h|--help)
+      echo "Usage: sh scripts/demo-check.sh [--wait] [--attempts N] [--interval SECONDS]"
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $1" >&2
+      exit 2
+      ;;
+  esac
+  shift
+done
 
 ROOT_DIR=$(CDPATH='' cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT_DIR"
@@ -22,18 +53,26 @@ check_url() {
   label="$1"
   url="$2"
   extra="${3:-}"
-  if [ -n "$extra" ]; then
-    code=$(curl --noproxy 127.0.0.1,localhost -s -o /dev/null -w "%{http_code}" -u "$extra" "$url" || true)
-  else
-    code=$(curl --noproxy 127.0.0.1,localhost -s -o /dev/null -w "%{http_code}" "$url" || true)
-  fi
-  [ -n "$code" ] || code="000"
-  if [ "$code" = "200" ]; then
-    echo "[OK]   $label -> HTTP $code ($url)"
-  else
-    echo "[FAIL] $label -> HTTP $code ($url)"
-    FAIL=1
-  fi
+  attempt=1
+  code="000"
+  while [ "$attempt" -le "$WAIT_ATTEMPTS" ]; do
+    if [ -n "$extra" ]; then
+      code=$(curl --noproxy 127.0.0.1,localhost -s -o /dev/null -w "%{http_code}" -u "$extra" "$url" || true)
+    else
+      code=$(curl --noproxy 127.0.0.1,localhost -s -o /dev/null -w "%{http_code}" "$url" || true)
+    fi
+    [ -n "$code" ] || code="000"
+    if [ "$code" = "200" ]; then
+      echo "[OK]   $label -> HTTP $code ($url)"
+      return 0
+    fi
+    if [ "$attempt" -lt "$WAIT_ATTEMPTS" ] && [ "$WAIT_INTERVAL" -gt 0 ]; then
+      sleep "$WAIT_INTERVAL"
+    fi
+    attempt=$((attempt + 1))
+  done
+  echo "[FAIL] $label -> HTTP $code ($url)"
+  FAIL=1
 }
 
 echo "==> Checking local-ai-platform-demo services"

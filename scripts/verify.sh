@@ -25,6 +25,32 @@ if command -v ansible-playbook >/dev/null 2>&1; then
   echo "  [OK] ansible-playbook --syntax-check host-baseline-compliant.ansible.yml"
 fi
 
+resolve_python3() {
+  old_ifs="$IFS"
+  IFS=":"
+  for dir in $PATH /opt/homebrew/bin /usr/local/bin /usr/bin; do
+    [ -n "$dir" ] || continue
+    cand="$dir/python3"
+    if [ -x "$cand" ] && "$cand" -c "import sys" >/dev/null 2>&1; then
+      IFS="$old_ifs"
+      printf '%s\n' "$cand"
+      return 0
+    fi
+  done
+  IFS="$old_ifs"
+  return 1
+}
+
 echo
 echo "==> Running automated test suite (tests/)..."
-python3 -m unittest discover -s tests -v
+PYTHON_BIN=$(resolve_python3 || true)
+if [ -z "$PYTHON_BIN" ]; then
+  echo "[FAIL] No working python3 interpreter found on PATH." >&2
+  exit 1
+fi
+echo "  [OK] Using Python interpreter: $PYTHON_BIN"
+if [ -n "${VERIFY_TEST_TARGET:-}" ]; then
+  "$PYTHON_BIN" -m unittest "$VERIFY_TEST_TARGET" -v
+else
+  "$PYTHON_BIN" -m unittest discover -s tests -v
+fi

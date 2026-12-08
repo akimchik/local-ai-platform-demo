@@ -18,7 +18,7 @@ public-cloud APIs or external IaC services.
 cd local-ai-platform-demo
 make help        # Lists all documented targets
 make bootstrap   # Creates .env, starts Ollama (16k ctx, Flash Attn), pulls qwen3-coder:30b & installs hooks
-make up          # Builds & starts OpenCode (:4011), LiteLLM (:4000), Platform MCP (:8080)
+make up          # Builds & starts OpenCode (:4011), LiteLLM (:4000), Platform MCP (:8080) & waits for readiness
 ```
 
 Open `http://localhost:4011` in your browser (use a fresh/Incognito window only if an older session cached port 4011) with username `opencode` and the password from `.env`, select `/workspace`, toggle **`Qwen 3 Coder 30B MoE (Gateway)`** (or **`Llama 3.1 8B Fast (Gateway)`** on 16–24 GB hosts) ON under **Settings -> Models**, enable **Settings -> Advanced -> Show agent**, and follow [DEMO-SCRIPT.md](./DEMO-SCRIPT.md).
@@ -139,7 +139,7 @@ Every tracked file in Git matches this directory tree 1:1 (enforced by `make che
 │   └── server.py                              # Hardened HTTP server & immutable calls.jsonl audit writer
 ├── scripts/                                   # Host lifecycle, verification & live container smoke tests
 │   ├── bootstrap.sh                           # Initializes .env, starts tuned Ollama, pulls model, installs Git hooks
-│   ├── demo-check.sh                          # Verifies HTTP 200 readiness across Ollama, MCP, LiteLLM & OpenCode
+│   ├── demo-check.sh                          # Verifies HTTP 200 readiness across Ollama, MCP, LiteLLM & OpenCode (--wait)
 │   ├── reset-demo.sh                          # Wipes generated manifests, reports, workflow.md & MCP runtime volume
 │   ├── smoke-test.sh                          # Builds real containers & asserts MCP, LiteLLM, /api/provider, /api/model, /api/mcp
 │   └── verify.sh                              # Offline gate: sh -n, ansible-playbook --syntax-check & unittest suite
@@ -246,7 +246,7 @@ include four reusable skills:
 - **Pre-Commit Hooks (`make hooks` / `.pre-commit-config.yaml`):** Run `make hooks` once (or automatically during `make bootstrap`) to install Git `pre-commit` and `commit-msg` hooks. Every local commit automatically validates trailing whitespace, EOF newlines, YAML (`--allow-multiple-documents`) & JSON syntax, private-key/home-path leaks, POSIX `sh -n`, native `ansible-playbook --syntax-check`, Conventional Commit formatting, and the full `verify.sh` suite.
 - **Offline Verification (`make check`):** Runs `sh -n` across all shell scripts, executes native `ansible-playbook --syntax-check`, and runs the `tests/` suite covering MCP HTTP/JSON-RPC behavior (`401`/`403`/`404`/`429`), Ansible & Kubernetes `policy-check.sh`, `check-tags.sh`, `audit-log.sh`, `run-eval.sh`, agent/skill contracts, zero Azure/cloud leakage, schema sync, and 1:1 `README.md` tree parity.
 - **Preflight & Live Container Smoke Test (`make dry-run` & `make smoke-test`):** `make dry-run` verifies `bootstrap.sh --dry-run` and `reset-demo.sh --dry-run` with zero side effects; `make smoke-test` builds the real Docker images, boots Platform MCP, LiteLLM, and OpenCode, and tests live HTTP, JSON-RPC MCP, LiteLLM `/v1/models`, and OpenCode `/api/provider`, `/api/model`, `/api/mcp`, agent, skill, and command endpoints.
-- **CI & SemVer Release Pipelines (PR & Post-PR):** `.github/workflows/ci.yml` triggers on **both** Pull Requests (`pull_request`) and post-merge pushes (`push` on `main` and feature branches), running `pre-commit run --all-files`, PR Conventional Commit + `CHANGELOG.md` gates, Ubuntu `make check` + `make dry-run`, live Docker `make smoke-test`, and `macos-latest` verification. `.github/workflows/release.yml` validates gates and publishes GitHub Releases on `v*.*.*` tags.
+- **CI & SemVer Release Pipelines (PR & Post-PR):** `.github/workflows/ci.yml` triggers on **both** Pull Requests (`pull_request` targeting `main`) and post-merge pushes (`push` to `main`), running `pre-commit run --all-files`, PR Conventional Commit (`--no-merges`) + `CHANGELOG.md` gates, Ubuntu `make check` + `make dry-run`, live Docker `make smoke-test`, and `macos-latest` verification. `.github/workflows/release.yml` validates gates and publishes GitHub Releases on `v*.*.*` tags.
 - **Lifecycle Workflow:** Tracked in [ROADMAP.md](./ROADMAP.md), [CHANGELOG.md](./CHANGELOG.md), and [CONTRIBUTING.md](./CONTRIBUTING.md) (`Issue -> Plan Comment -> Versioned Branch -> make check -> PR -> Release Tag`).
 
 ---

@@ -20,6 +20,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 - Documented single-Mac self-hosting and optional local Forgejo project management in `ARCHITECTURE.md` and updated `ROADMAP.md` with comparison and cloud-agent-replacement phases.
 - Switched `local-coder` to `qwen3-coder:30b` (30B-A3B MoE, 3.3B active) and `local-fast` to `llama3.1:latest` (4.9 GB) based on live M4 throughput and native structured `tool_calls` benchmarks, and added live `/api/provider`, `/api/model`, and `/api/mcp` assertions to `scripts/smoke-test.sh`.
 
+### Fixed
+- Excluded GitHub Actions' synthetic PR merge commit (`--no-merges`) from the Conventional Commits PR gate and scoped `push` triggers in `.github/workflows/ci.yml` to `main` (alongside `pull_request` targeting `main`) to eliminate duplicate PR runs.
+- Hardened `Makefile` `PATH` precedence and added executable `python3` shim probing in `scripts/verify.sh` so broken `asdf`/`pyenv` shims exiting `126` never break `make check` or local `pre-commit` hooks.
+- Added `litellm: condition: service_healthy` to `opencode.depends_on`, tightened `platform-mcp` and `litellm` healthcheck intervals (`3s`), and added `--wait` readiness polling to `scripts/demo-check.sh` (used by `make up` and `make restart`) to eliminate transient LiteLLM `HTTP 000` startup failures.
+
 ## [0.1.0] - 2026-12-07
 
 ### Added

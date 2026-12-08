@@ -208,6 +208,73 @@ class TestPolicyAndLifecycleScripts(unittest.TestCase):
             self.assertFalse((copy_repo / "workspace" / "reports" / "stale.md").exists())
             self.assertFalse((copy_repo / "mcp-server" / "state" / "runtime" / "ticket-1.json").exists())
 
+    def test_verify_sh_skips_broken_exit_126_python3_shim(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            broken_bin = Path(tmp) / "broken-shims"
+            broken_bin.mkdir()
+            broken_py = broken_bin / "python3"
+            broken_py.write_text("#!/bin/sh\nexit 126\n", encoding="utf-8")
+            broken_py.chmod(broken_py.stat().st_mode | stat.S_IXUSR)
+
+            env = os.environ.copy()
+            env["PATH"] = f"{broken_bin}:{env.get('PATH', '')}"
+            env["VERIFY_TEST_TARGET"] = (
+                "tests.test_policy_scripts.TestPolicyAndLifecycleScripts.test_makefile_help_default_goal"
+            )
+
+            res = self._run_sh(REPO_ROOT / "scripts" / "verify.sh", cwd=REPO_ROOT, env=env)
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            self.assertIn("[OK] Using Python interpreter:", res.stdout)
+            self.assertNotIn(str(broken_py), res.stdout)
+
+    def test_demo_check_wait_retries_transient_000(self) -> None:
+        help_res = self._run_sh(REPO_ROOT / "scripts" / "demo-check.sh", "--help", cwd=REPO_ROOT)
+        self.assertEqual(help_res.returncode, 0, help_res.stdout + help_res.stderr)
+        self.assertIn("--wait", help_res.stdout)
+
+        bad_res = self._run_sh(REPO_ROOT / "scripts" / "demo-check.sh", "--bad-flag", cwd=REPO_ROOT)
+        self.assertEqual(bad_res.returncode, 2)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            mock_bin = tmp_path / "bin"
+            state_dir = tmp_path / "state"
+            mock_bin.mkdir()
+            state_dir.mkdir()
+
+            mock_curl = mock_bin / "curl"
+            mock_curl.write_text(
+                "#!/bin/sh\n"
+                "url=\"\"\n"
+                "for arg in \"$@\"; do url=\"$arg\"; done\n"
+                "key=$(printf '%s' \"$url\" | tr '/:.' '___')\n"
+                f"marker=\"{state_dir}/$key\"\n"
+                "if [ -f \"$marker\" ]; then\n"
+                "  printf '200'\n"
+                "else\n"
+                "  : > \"$marker\"\n"
+                "  printf '000'\n"
+                "fi\n",
+                encoding="utf-8",
+            )
+            mock_curl.chmod(mock_curl.stat().st_mode | stat.S_IXUSR)
+
+            env = os.environ.copy()
+            env["PATH"] = f"{mock_bin}:{env.get('PATH', '')}"
+
+            wait_res = self._run_sh(
+                REPO_ROOT / "scripts" / "demo-check.sh",
+                "--wait",
+                "--attempts",
+                "3",
+                "--interval",
+                "0",
+                cwd=REPO_ROOT,
+                env=env,
+            )
+            self.assertEqual(wait_res.returncode, 0, wait_res.stdout + wait_res.stderr)
+            self.assertIn("All services ready.", wait_res.stdout)
+
 
 if __name__ == "__main__":
     unittest.main()

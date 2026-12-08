@@ -1,3 +1,5 @@
+export PATH := /opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/bin:/usr/local/sbin:$(PATH)
+
 .DEFAULT_GOAL := help
 .PHONY: help bootstrap hooks pre-commit up down restart status logs demo-check smoke-test reset-demo eval check dry-run
 
@@ -16,13 +18,14 @@ pre-commit: ## Run pre-commit hooks across every tracked file
 
 up: ## Build and start Platform MCP, LiteLLM gateway, and OpenCode containers
 	docker compose up -d --build
-	sh scripts/demo-check.sh
+	sh scripts/demo-check.sh --wait
 
 down: ## Stop and remove running demo containers
 	docker compose down
 
 restart: ## Restart running demo containers
 	docker compose restart
+	sh scripts/demo-check.sh --wait
 
 status: ## Show container status
 	docker compose ps

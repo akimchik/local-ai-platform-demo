@@ -3,7 +3,7 @@ name: CI Verification Pipeline
 on:
   push:
     branches:
-      - "**"
+      - main
   pull_request:
     branches:
       - main
@@ -62,7 +62,8 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           git fetch origin "${{ github.base_ref }}"
-          git log --format=%s "origin/${{ github.base_ref }}..HEAD" > /tmp/pr_commits.txt
+          git log --no-merges --format=%s "origin/${{ github.base_ref }}..HEAD" > /tmp/pr_commits.txt
+          [ -s /tmp/pr_commits.txt ] || { echo "[FAIL] No PR commits found relative to origin/${{ github.base_ref }}"; exit 1; }
           bad=0
           while IFS= read -r subject; do
             [ -z "$subject" ] && continue

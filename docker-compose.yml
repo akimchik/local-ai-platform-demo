@@ -20,9 +20,10 @@ services:
       - mcp_runtime:/app/state/runtime
     healthcheck:
       test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')\""]
-      interval: 10s
+      interval: 3s
       timeout: 5s
-      retries: 5
+      retries: 10
+      start_period: 2s
     networks:
       - demo_net
 
@@ -42,9 +43,10 @@ services:
       - "${LITELLM_PORT:-4000}:4000"
     healthcheck:
       test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness')\""]
-      interval: 15s
+      interval: 3s
       timeout: 5s
-      retries: 8
+      retries: 20
+      start_period: 5s
     networks:
       - demo_net
 
@@ -74,6 +76,8 @@ services:
       - ./data/opencode:/root/.local/share/opencode
     depends_on:
       platform-mcp:
+        condition: service_healthy
+      litellm:
         condition: service_healthy
     networks:
       - demo_net

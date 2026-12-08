@@ -260,6 +260,13 @@ class TestRepositoryContracts(unittest.TestCase):
         self.assertIn("pre-commit run --all-files", ci_text)
         self.assertIn("pull_request:", ci_text)
         self.assertIn("push:", ci_text)
+        self.assertIn("git log --no-merges", ci_text)
+
+        compose_text = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        self.assertIn("depends_on:", compose_text)
+        depends_block = compose_text.split("depends_on:", 1)[1]
+        self.assertIn("platform-mcp:\n        condition: service_healthy", depends_block)
+        self.assertIn("litellm:\n        condition: service_healthy", depends_block)
 
 
 if __name__ == "__main__":
