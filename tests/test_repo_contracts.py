@@ -268,6 +268,12 @@ class TestRepositoryContracts(unittest.TestCase):
         self.assertIn("platform-mcp:\n        condition: service_healthy", depends_block)
         self.assertIn("litellm:\n        condition: service_healthy", depends_block)
 
+        smoke_text = (REPO_ROOT / "scripts" / "smoke-test.sh").read_text(encoding="utf-8")
+        wait_idx = smoke_text.find('wait_http "OpenCode /api/agent"')
+        unauth_idx = smoke_text.find("unauth_oc=")
+        self.assertGreater(wait_idx, 0)
+        self.assertGreater(unauth_idx, wait_idx, "smoke-test.sh must wait for OpenCode readiness before unauth 401 check")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,16 +3,18 @@
 # Tests real Dockerfile builds, LiteLLM gateway config, Python MCP sidecar, and OpenCode 2.0.0
 # agent/skill/command discovery without requiring a host GPU or Ollama daemon.
 #
-# Usage: sh scripts/smoke-test.sh [--cleanup]
+# Usage: sh scripts/smoke-test.sh [--cleanup] [--no-build]
 
 set -eu
 
 CLEANUP=0
+NO_BUILD=0
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --cleanup) CLEANUP=1 ;;
+    --no-build) NO_BUILD=1 ;;
     -h|--help)
-      echo "Usage: sh scripts/smoke-test.sh [--cleanup]"
+      echo "Usage: sh scripts/smoke-test.sh [--cleanup] [--no-build]"
       exit 0
       ;;
     *)
@@ -72,8 +74,10 @@ trap on_exit EXIT
 
 mkdir -p data/opencode workspace/infra/generated workspace/apps/generated workspace/reports
 
-echo "==> Building custom container images (platform-mcp, opencode)..."
-docker compose build platform-mcp opencode
+if [ "$NO_BUILD" -eq 0 ]; then
+  echo "==> Building custom container images (platform-mcp, opencode)..."
+  docker compose build platform-mcp opencode
+fi
 
 echo "==> Starting container stack (platform-mcp, litellm, opencode)..."
 docker compose up -d platform-mcp litellm opencode
@@ -151,11 +155,11 @@ done
 echo "[OK]   LiteLLM advertises local-coder and local-fast"
 
 echo "==> 3. Verifying OpenCode 2.0.0 Server, PTY Shim, Agents, Skills & Commands (:${OPENCODE_PORT})..."
-unauth_oc=$(curl --noproxy 127.0.0.1,localhost -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:${OPENCODE_PORT}/api/agent")
+wait_http "OpenCode /api/agent" "http://127.0.0.1:${OPENCODE_PORT}/api/agent" "200" "" "opencode:${PW}"
+
+unauth_oc=$(curl --noproxy 127.0.0.1,localhost -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:${OPENCODE_PORT}/api/agent" || true)
 [ "$unauth_oc" = "401" ] || { echo "[FAIL] Unauthenticated OpenCode /api/agent returned $unauth_oc (expected 401)" >&2; dump_diagnostics; exit 1; }
 echo "[OK]   OpenCode enforces Basic Auth (HTTP 401 when unauthenticated)"
-
-wait_http "OpenCode /api/agent" "http://127.0.0.1:${OPENCODE_PORT}/api/agent" "200" "" "opencode:${PW}"
 
 # OpenCode warms up agent/skill/command discovery briefly after startup; poll until populated.
 agents_ok=0
@@ -196,9 +200,19 @@ for tok in local-coder "Qwen 3 Coder 30B MoE (Gateway)" local-fast "Llama 3.1 8B
 done
 echo "[OK]   OpenCode registered local-coder (Qwen 3 Coder 30B MoE) and local-fast (Llama 3.1 8B Fast)"
 
-oc_mcp=$(curl --noproxy 127.0.0.1,localhost -sf -u "opencode:${PW}" "http://127.0.0.1:${OPENCODE_PORT}/api/mcp")
-printf '%s' "$oc_mcp" | grep -q '"platform"' || { echo "[FAIL] OpenCode missing platform MCP server: $oc_mcp" >&2; dump_diagnostics; exit 1; }
-printf '%s' "$oc_mcp" | grep -q '"connected"' || { echo "[FAIL] OpenCode platform MCP server not connected: $oc_mcp" >&2; dump_diagnostics; exit 1; }
+mcp_ok=0
+i=0
+oc_mcp=""
+while [ "$i" -lt 15 ]; do
+  oc_mcp=$(curl --noproxy 127.0.0.1,localhost -sf -u "opencode:${PW}" "http://127.0.0.1:${OPENCODE_PORT}/api/mcp" || echo "")
+  if printf '%s' "$oc_mcp" | grep -q '"platform"' && printf '%s' "$oc_mcp" | grep -q '"connected"'; then
+    mcp_ok=1
+    break
+  fi
+  i=$((i + 1))
+  sleep 1
+done
+[ "$mcp_ok" -eq 1 ] || { echo "[FAIL] OpenCode platform MCP server not connected: $oc_mcp" >&2; dump_diagnostics; exit 1; }
 echo "[OK]   OpenCode connected to platform MCP server"
 
 if docker compose logs opencode 2>&1 | grep -qi "gnu_get_libc_version"; then
