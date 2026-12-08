@@ -10,8 +10,11 @@ Silicon M4 Pro without model swapping or external infrastructure).
 
 ## Quickstart (2 Commands)
 
+> If cloning before PR #2 merges into `main`, switch to the active branch first (`git checkout "feat/local-ai-platform-demo-(1)"`). Run `make` or `make help` anytime to see every target.
+
 ```sh
 cd local-ai-platform-demo
+make help        # Lists all documented targets
 make bootstrap   # Creates .env, starts Ollama (16k ctx, Flash Attn), pulls qwen2.5-coder:7b
 make up          # Builds & starts OpenCode (:4011), LiteLLM (:4000), Platform MCP (:8080)
 ```
@@ -53,8 +56,8 @@ include four reusable skills:
 ## Testing Pipelines & Application Lifecycle
 
 - **Offline Verification (`make check`):** Runs `sh -n` across all shell scripts, executes native `ansible-playbook --syntax-check` on compliant playbooks, and runs the `tests/` suite covering MCP HTTP/JSON-RPC behavior (`401`/`403`/`404`/`429`), Ansible & Kubernetes `policy-check.sh`, `check-tags.sh`, `audit-log.sh`, `run-eval.sh` (mocked `opencode` CLI), agent/skill contracts, zero Azure/cloud leakage, zero hardcoded home paths, and 1:1 `README.md` parity.
-- **Preflight Checks (`make dry-run`):** Runs `scripts/bootstrap.sh --dry-run` and `scripts/reset-demo.sh --dry-run` cleanly without side effects.
-- **CI & SemVer Release Pipelines:** `.github/workflows/ci.yml` installs `ansible-core` and runs on every push/PR; `.github/workflows/release.yml` validates gates and publishes releases on `v*.*.*` tags.
+- **Preflight & Live Container Smoke Test (`make dry-run` & `make smoke-test`):** `make dry-run` verifies `bootstrap.sh --dry-run` and `reset-demo.sh --dry-run` with zero side effects; `make smoke-test` builds the real Docker images, boots Platform MCP, LiteLLM, and OpenCode, and tests live HTTP, JSON-RPC MCP, LiteLLM `/v1/models`, and OpenCode agent/skill/command discovery.
+- **CI & SemVer Release Pipelines:** `.github/workflows/ci.yml` runs Ubuntu verification (`ansible-core` + `make check` + `make dry-run`), live Docker container smoke tests (`make smoke-test`), and `macos-latest` verification on every push/PR; `.github/workflows/release.yml` validates gates and publishes releases on `v*.*.*` tags.
 - **Lifecycle Workflow:** Tracked in [ROADMAP.md](./ROADMAP.md), [CHANGELOG.md](./CHANGELOG.md), and [CONTRIBUTING.md](./CONTRIBUTING.md) (`Issue -> Plan Comment -> Versioned Branch -> make check -> PR -> Release Tag`).
 
 ---
@@ -100,6 +103,7 @@ Every tracked file in Git matches this directory index 1:1:
 - `scripts/bootstrap.sh`
 - `scripts/demo-check.sh`
 - `scripts/reset-demo.sh`
+- `scripts/smoke-test.sh`
 - `scripts/verify.sh`
 - `tests/test_mcp_server.py`
 - `tests/test_policy_scripts.py`

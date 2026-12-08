@@ -156,6 +156,19 @@ class TestPolicyAndLifecycleScripts(unittest.TestCase):
                 },
             )
 
+    def test_makefile_help_default_goal(self) -> None:
+        for cmd in (["make"], ["make", "help"]):
+            res = subprocess.run(
+                cmd,
+                cwd=str(REPO_ROOT),
+                text=True,
+                capture_output=True,
+                check=False,
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            for target in ("bootstrap", "up", "smoke-test", "check", "dry-run", "reset-demo"):
+                self.assertIn(target, res.stdout)
+
     def test_root_bootstrap_and_reset_scripts(self) -> None:
         boot = self._run_sh(REPO_ROOT / "scripts" / "bootstrap.sh", "--dry-run", cwd=REPO_ROOT)
         self.assertEqual(boot.returncode, 0, boot.stdout + boot.stderr)

@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Shell Lint, Unit & Contract Gate
+    name: Ubuntu Lint, Unit & Contract Gate
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -41,8 +41,39 @@ jobs:
           test ! -f .env
           docker compose config --quiet
 
+      - name: Verify Makefile default help target
+        run: make && make help
+
       - name: Run full verification suite (make check)
         run: make check
 
       - name: Run non-destructive preflight checks (make dry-run)
+        run: make dry-run
+
+  runtime-smoke-test:
+    name: Live Docker Build & Runtime Smoke Test
+    runs-on: ubuntu-latest
+    needs: verify
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build and verify live containers (Platform MCP, LiteLLM, OpenCode)
+        run: make smoke-test
+
+  macos-verify:
+    name: macOS BSD Shell & Make Verification
+    runs-on: macos-latest
+    needs: verify
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Verify Makefile default help target on macOS
+        run: make && make help
+
+      - name: Run full verification suite on macOS (make check)
+        run: make check
+
+      - name: Run non-destructive preflight checks on macOS (make dry-run)
         run: make dry-run

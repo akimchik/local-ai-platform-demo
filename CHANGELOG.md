@@ -6,6 +6,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 
 ## [Unreleased]
 
+### Added
+- Self-documenting `make` / `make help` default target (`Makefile`) listing every operational, verification, and lifecycle command.
+- Live Docker Compose runtime smoke-test script (`scripts/smoke-test.sh` / `make smoke-test`) verifying real container builds and live Platform MCP, LiteLLM, and OpenCode 2.0.0 agent/skill/command endpoints.
+- GitHub Actions `runtime-smoke-test` (`ubuntu-latest`) and `macos-verify` (`macos-latest`) CI jobs gating PR merges.
+
 ### Changed
 - Migrated all infrastructure golden paths, examples, intakes, eval cases, skills, MCP schemas, and tests from legacy Azure/Bicep placeholders to 100% on-premise **Option A** (hardened Ansible host automation + Kubernetes multi-tenant isolation + Kubernetes application workloads).
 - Added native `ansible-playbook --syntax-check` verification inside `workspace/scripts/policy-check.sh`, `scripts/verify.sh`, and `.github/workflows/ci.yml` (`ansible-core`).

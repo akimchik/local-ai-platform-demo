@@ -1,36 +1,44 @@
-.PHONY: bootstrap up down restart status logs demo-check reset-demo eval check dry-run
+.DEFAULT_GOAL := help
+.PHONY: help bootstrap up down restart status logs demo-check smoke-test reset-demo eval check dry-run
 
-bootstrap:
+help: ## Show available Make targets
+	@printf "Usage: make <target>\n\n"
+	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+bootstrap: ## Initialize .env, start Ollama (16k ctx), and pull primary 7B model
 	sh scripts/bootstrap.sh
 
-up:
+up: ## Build and start Platform MCP, LiteLLM gateway, and OpenCode containers
 	docker compose up -d --build
 	sh scripts/demo-check.sh
 
-down:
+down: ## Stop and remove running demo containers
 	docker compose down
 
-restart:
+restart: ## Restart running demo containers
 	docker compose restart
 
-status:
+status: ## Show container status
 	docker compose ps
 
-logs:
+logs: ## Tail container logs
 	docker compose logs -f --tail=100
 
-demo-check:
+demo-check: ## Verify live host Ollama, MCP, LiteLLM, and OpenCode endpoints
 	sh scripts/demo-check.sh
 
-reset-demo:
+smoke-test: ## Build and smoke-test live containers end-to-end (without Ollama)
+	sh scripts/smoke-test.sh --cleanup
+
+reset-demo: ## Wipe generated manifests, reports, workflow.md, and MCP runtime state
 	sh scripts/reset-demo.sh --yes
 
-eval:
+eval: ## Run 8-case model benchmark inside OpenCode container
 	docker compose exec opencode sh scripts/run-eval.sh gateway/local-coder 8 1
 
-check:
+check: ## Run shell lint, native Ansible syntax check, and automated unittest suite
 	sh scripts/verify.sh
 
-dry-run:
+dry-run: ## Preview bootstrap and reset scripts without mutating files
 	sh scripts/bootstrap.sh --dry-run
 	sh scripts/reset-demo.sh --dry-run
