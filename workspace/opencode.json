@@ -1,0 +1,149 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "gateway/local-coder",
+  "snapshots": true,
+  "formatter": true,
+  "tool_output": {
+    "max_lines": 1500,
+    "max_bytes": 40960
+  },
+  "compaction": {
+    "auto": true,
+    "keep": {
+      "tokens": 6000
+    },
+    "buffer": 8000
+  },
+  "watcher": {
+    "ignore": [
+      "node_modules/**",
+      ".git/**",
+      "reports/**",
+      "**/*.log"
+    ]
+  },
+  "provider": {
+    "gateway": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Local AI Gateway (LiteLLM)",
+      "options": {
+        "baseURL": "http://litellm:4000/v1",
+        "apiKey": "{env:LITELLM_MASTER_KEY}"
+      },
+      "models": {
+        "local-coder": {
+          "name": "Qwen 3 Coder 30B MoE (Gateway)",
+          "tools": true,
+          "limit": {
+            "context": 16384,
+            "output": 4096
+          }
+        },
+        "local-fast": {
+          "name": "Llama 3.1 8B Fast (Gateway)",
+          "tools": true,
+          "limit": {
+            "context": 16384,
+            "output": 4096
+          }
+        }
+      }
+    },
+    "ollama-direct": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Ollama Direct (Host Fallback)",
+      "options": {
+        "baseURL": "http://host.docker.internal:11434/v1",
+        "apiKey": "ollama"
+      },
+      "models": {
+        "qwen3-coder:30b": {
+          "name": "Qwen 3 Coder 30B MoE (Direct)",
+          "tools": true,
+          "limit": {
+            "context": 16384,
+            "output": 4096
+          }
+        },
+        "llama3.1:latest": {
+          "name": "Llama 3.1 8B (Direct)",
+          "tools": true,
+          "limit": {
+            "context": 16384,
+            "output": 4096
+          }
+        }
+      }
+    }
+  },
+  "mcp": {
+    "servers": {
+      "platform": {
+        "type": "remote",
+        "url": "http://platform-mcp:8080/mcp",
+        "enabled": true,
+        "oauth": false,
+        "headers": {
+          "Authorization": "Bearer {env:PLATFORM_MCP_TOKEN}"
+        }
+      }
+    }
+  },
+  "permissions": [
+    {
+      "action": "shell",
+      "resource": "rm -rf *",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "git push *",
+      "effect": "ask"
+    },
+    {
+      "action": "shell",
+      "resource": "env",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "printenv*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*LITELLM_MASTER_KEY*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*PLATFORM_MCP_TOKEN*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*OPENCODE_SERVER_PASSWORD*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "*proc/*/environ*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "**/proc/**",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.env",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "*.env.*",
+      "effect": "deny"
+    }
+  ]
+}

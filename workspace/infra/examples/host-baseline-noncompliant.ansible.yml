@@ -1,0 +1,20 @@
+---
+- name: Non-compliant node script violating Ansible hardening standards
+  hosts: "*"
+  gather_facts: true
+  become: true
+
+  vars:
+    resource_name: Bad_Node
+    owner: analytics-team
+
+  tasks:
+    - name: Unsafe socket chmod via raw shell
+      ansible.builtin.shell: chmod 666 /var/run/docker.sock
+      when: ansible_os_family == "Debian"
+
+    - name: Insecure download ignoring TLS certificates
+      ansible.builtin.get_url:
+        url: https://registry.internal.local/agent.tar.gz
+        dest: /tmp/agent.tar.gz
+        validate_certs: false

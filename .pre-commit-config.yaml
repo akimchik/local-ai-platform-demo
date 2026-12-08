@@ -1,0 +1,45 @@
+default_install_hook_types: [pre-commit, commit-msg]
+default_stages: [pre-commit]
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.6.0
+    hooks:
+      - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+        args: [--allow-multiple-documents]
+      - id: check-json
+      - id: check-added-large-files
+      - id: check-merge-conflict
+      - id: detect-private-key
+      - id: check-executables-have-shebangs
+
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v3.2.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+        args: [feat, fix, chore, docs, style, refactor, perf, test, ci, build]
+
+  - repo: local
+    hooks:
+      - id: no-absolute-paths
+        name: Detect hardcoded home paths
+        entry: '(/Users/|/home/|C:\\Users\\)'
+        language: pygrep
+        types: [text]
+        exclude: '^(\.pre-commit-config\.yaml|tests/test_repo_contracts\.py)$'
+
+      - id: posix-shell-syntax
+        name: POSIX shell syntax check (sh -n)
+        entry: sh -n
+        language: system
+        files: '\.sh$'
+
+      - id: verify-suite
+        name: Full offline verification suite (sh scripts/verify.sh)
+        entry: sh scripts/verify.sh
+        language: system
+        pass_filenames: false
+        always_run: true

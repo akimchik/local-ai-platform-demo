@@ -8,7 +8,8 @@ data/
 mcp-server/state/runtime/
 
 # Generated demo outputs (keep .gitkeep placeholders)
-workspace/infra/generated/*.bicep
+workspace/infra/generated/*.yml
+workspace/infra/generated/*.yaml
 workspace/apps/generated/*.yaml
 workspace/apps/generated/*.yml
 workspace/reports/*.md
