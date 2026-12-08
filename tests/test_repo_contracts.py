@@ -26,6 +26,7 @@ class TestRepositoryContracts(unittest.TestCase):
             "LICENSE",
             ".gitignore",
             ".env.example",
+            ".pre-commit-config.yaml",
             ".github/CODEOWNERS",
             ".github/PULL_REQUEST_TEMPLATE.md",
             ".github/ISSUE_TEMPLATE/bug_report.md",
@@ -171,10 +172,27 @@ class TestRepositoryContracts(unittest.TestCase):
 
     def test_readme_repository_structure_matches_git_files_1_to_1(self) -> None:
         readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-        marker = "## Repository Structure"
+        marker = "## 📁 Repository Structure"
         self.assertIn(marker, readme)
         section = readme.split(marker, 1)[1]
-        listed_paths = set(re.findall(r"^- `([^`]+)`$", section, re.MULTILINE))
+        tree_match = re.search(r"```text\n(.*?)\n```", section, re.DOTALL)
+        self.assertIsNotNone(tree_match, "README.md must render Repository Structure inside a ```text tree block")
+
+        listed_paths: set[str] = set()
+        dir_stack: list[str] = []
+        for raw_line in tree_match.group(1).splitlines():
+            stripped = raw_line.strip()
+            if not stripped or stripped == ".":
+                continue
+            m = re.match(r"^((?:│   |    )*)(├── |└── )(.+)$", raw_line)
+            self.assertIsNotNone(m, f"Invalid tree line formatting in README.md: {raw_line!r}")
+            depth = len(m.group(1)) // 4
+            entry = m.group(3).split("#", 1)[0].strip()
+            dir_stack = dir_stack[:depth]
+            if entry.endswith("/"):
+                dir_stack.append(entry.rstrip("/"))
+            else:
+                listed_paths.add("/".join([*dir_stack, entry]))
 
         tracked_or_new = set(
             subprocess.check_output(
@@ -191,8 +209,8 @@ class TestRepositoryContracts(unittest.TestCase):
 
     def test_readme_documents_local_architecture_schema_and_runtime_ports(self) -> None:
         readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
-        schema_heading = "## High-Level Local Configuration Schema"
-        repo_heading = "## Repository Structure"
+        schema_heading = "## 🏗️ High-Level Local Configuration Schema"
+        repo_heading = "## 📁 Repository Structure"
         self.assertIn(schema_heading, readme)
         self.assertIn(repo_heading, readme)
         self.assertLess(readme.index(schema_heading), readme.index(repo_heading))
@@ -232,6 +250,16 @@ class TestRepositoryContracts(unittest.TestCase):
 
         makefile_text = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
         self.assertNotIn("7B model", makefile_text)
+        self.assertIn("hooks:", makefile_text)
+
+        precommit_text = (REPO_ROOT / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+        self.assertIn("sh scripts/verify.sh", precommit_text)
+        self.assertIn("conventional-pre-commit", precommit_text)
+
+        ci_text = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn("pre-commit run --all-files", ci_text)
+        self.assertIn("pull_request:", ci_text)
+        self.assertIn("push:", ci_text)
 
 
 if __name__ == "__main__":

@@ -7,7 +7,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 ## [Unreleased]
 
 ### Added
-- High-level local configuration schema (topology diagram + layer/port/auth table) in `README.md` backed by a dynamic schema-to-config contract test in `tests/test_repo_contracts.py`.
+- Pre-commit and commit-msg hook suite (`.pre-commit-config.yaml`, `make hooks`, `make pre-commit`, `scripts/bootstrap.sh`) enforcing YAML/JSON checks, whitespace/EOF/private-key/home-path hygiene, POSIX `sh -n`, Conventional Commits, and `sh scripts/verify.sh` locally and in GitHub Actions (both PRs and post-PR pushes).
+- Mermaid-based High-Level Local Configuration Schema and indented tree-style `Repository Structure` in `README.md`, validated dynamically against live config files and `git ls-files` inside `tests/test_repo_contracts.py`.
 - Self-documenting `make` / `make help` default target (`Makefile`) listing every operational, verification, and lifecycle command.
 - Live Docker Compose runtime smoke-test script (`scripts/smoke-test.sh` / `make smoke-test`) verifying real container builds and live Platform MCP, LiteLLM, and OpenCode 2.0.0 agent/skill/command endpoints.
 - GitHub Actions `runtime-smoke-test` (`ubuntu-latest`) and `macos-verify` (`macos-latest`) CI jobs gating PR merges.

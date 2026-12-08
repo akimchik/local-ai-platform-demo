@@ -3,11 +3,7 @@ name: CI Verification Pipeline
 on:
   push:
     branches:
-      - main
-      - "feat/**"
-      - "fix/**"
-      - "chore/**"
-      - "docs/**"
+      - "**"
   pull_request:
     branches:
       - main
@@ -20,6 +16,66 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  pre-commit:
+    name: Pre-Commit, Conventional Commits & Changelog Gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ansible-core & pre-commit
+        run: |
+          sudo apt-get update && sudo apt-get install -y ansible-core
+          python -m pip install --upgrade pip pre-commit
+
+      - name: Cache pre-commit environments
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      - name: Validate .env.example and Compose configuration
+        run: |
+          test -f .env.example
+          test ! -f .env
+          docker compose config --quiet
+
+      - name: Enforce CHANGELOG.md update in Pull Requests
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch origin "${{ github.base_ref }}"
+          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -q '^CHANGELOG\.md$'; then
+            echo "[OK] CHANGELOG.md was updated in this PR."
+          else
+            echo "[ERROR] CHANGELOG.md was NOT updated in this PR!"
+            exit 1
+          fi
+
+      - name: Enforce Conventional Commits in Pull Requests
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch origin "${{ github.base_ref }}"
+          git log --format=%s "origin/${{ github.base_ref }}..HEAD" > /tmp/pr_commits.txt
+          bad=0
+          while IFS= read -r subject; do
+            [ -z "$subject" ] && continue
+            if ! printf '%s\n' "$subject" | grep -qE '^(feat|fix|chore|docs|style|refactor|perf|test|ci|build)(\([a-z0-9._-]+\))?(!)?: .+'; then
+              echo "[FAIL] Non-conventional commit subject: $subject"
+              bad=1
+            fi
+          done < /tmp/pr_commits.txt
+          [ "$bad" -eq 0 ]
+
+      - name: Run pre-commit hooks across repository (pre-commit + make check)
+        run: pre-commit run --all-files --show-diff-on-failure
+
   verify:
     name: Ubuntu Lint, Unit & Contract Gate
     runs-on: ubuntu-latest
@@ -35,12 +91,6 @@ jobs:
       - name: Install ansible-core for native syntax verification
         run: sudo apt-get update && sudo apt-get install -y ansible-core
 
-      - name: Validate .env.example and Compose configuration
-        run: |
-          test -f .env.example
-          test ! -f .env
-          docker compose config --quiet
-
       - name: Verify Makefile default help target
         run: make && make help
 
@@ -53,7 +103,7 @@ jobs:
   runtime-smoke-test:
     name: Live Docker Build & Runtime Smoke Test
     runs-on: ubuntu-latest
-    needs: verify
+    needs: [pre-commit, verify]
     steps:
       - name: Check out repository
         uses: actions/checkout@v4

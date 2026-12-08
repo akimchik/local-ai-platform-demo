@@ -70,6 +70,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
   if [ "$WITH_FAST" -eq 1 ]; then
     echo "[DRY-RUN] Would run: ollama pull $FAST_MODEL"
   fi
+  echo "[DRY-RUN] Would install pre-commit hooks (if .git and pre-commit are available)"
   exit 0
 fi
 
@@ -95,6 +96,11 @@ ollama pull "$PRIMARY_MODEL"
 if [ "$WITH_FAST" -eq 1 ]; then
   echo "==> Pulling fast triage model ($FAST_MODEL)..."
   ollama pull "$FAST_MODEL"
+fi
+
+if [ -d ".git" ] && command -v pre-commit >/dev/null 2>&1; then
+  echo "==> Installing Git pre-commit and commit-msg hooks..."
+  pre-commit install --install-hooks
 fi
 
 echo

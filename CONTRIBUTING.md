@@ -24,23 +24,26 @@ git checkout "feat/<issue-slug>-(1)"
 
 ## 3. Implementation & Same-PR Documentation Sync
 - Implement changes alongside tests in `tests/`.
-- Update `CHANGELOG.md`, `ROADMAP.md`, and `README.md` (`## Repository Structure`)
+- Update `CHANGELOG.md`, `ROADMAP.md`, and `README.md` (`## 📁 Repository Structure`)
   in the same branch so tracked files remain in 1:1 parity with `git ls-files`.
 - Never commit `.env`, runtime logs, binary archives (`*.zip`, `*.tar.gz`), or
   hardcoded user home directory paths.
 
-## 4. Local Verification Gate (Zero Errors Required)
-Run both gates before pushing:
+## 4. Local Pre-Commit & Verification Gate (Zero Errors Required)
+Install the local Git `pre-commit` and `commit-msg` hooks once per clone (`make hooks`),
+and verify both gates cleanly before pushing:
 
 ```sh
+make hooks
 make check
 make dry-run
 ```
 
 ## 5. Pull Request & Automated Pipelines
 - Open a PR against `main` using `.github/PULL_REQUEST_TEMPLATE.md` (`Closes #<id>`).
-- `.github/workflows/ci.yml` runs on every push and PR to verify `.env.example`,
-  `docker compose config`, `make check`, and `make dry-run`.
+- `.github/workflows/ci.yml` runs both during PRs and after PR merge to `main` to enforce
+  `pre-commit run --all-files`, Conventional Commits, `CHANGELOG.md` updates, `.env.example`,
+  `docker compose config`, `make check`, `make dry-run`, and live container `make smoke-test`.
 - Leave PRs open for human review/merge (never force-merge).
 
 ## 6. Release Lifecycle (SemVer)

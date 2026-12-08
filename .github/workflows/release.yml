@@ -25,6 +25,9 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Install ansible-core for native syntax verification
+        run: sudo apt-get update && sudo apt-get install -y ansible-core
+
       - name: Run full verification suite before release
         run: |
           make check

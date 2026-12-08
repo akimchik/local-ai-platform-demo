@@ -1,5 +1,5 @@
 .DEFAULT_GOAL := help
-.PHONY: help bootstrap up down restart status logs demo-check smoke-test reset-demo eval check dry-run
+.PHONY: help bootstrap hooks pre-commit up down restart status logs demo-check smoke-test reset-demo eval check dry-run
 
 help: ## Show available Make targets
 	@printf "Usage: make <target>\n\n"
@@ -7,6 +7,12 @@ help: ## Show available Make targets
 
 bootstrap: ## Initialize .env, start Ollama (16k ctx), and pull primary local model
 	sh scripts/bootstrap.sh
+
+hooks: ## Install local Git pre-commit and commit-msg hooks
+	pre-commit install --install-hooks
+
+pre-commit: ## Run pre-commit hooks across every tracked file
+	pre-commit run --all-files --show-diff-on-failure
 
 up: ## Build and start Platform MCP, LiteLLM gateway, and OpenCode containers
 	docker compose up -d --build
