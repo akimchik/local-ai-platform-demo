@@ -1,4 +1,4 @@
-"""Repository governance, OpenCode V2 schema, skills, security, and README 1:1 parity tests."""
+"""Repository governance, OpenCode V2 schema, skills, zero-cloud hygiene, and README 1:1 parity tests."""
 from __future__ import annotations
 
 import csv
@@ -62,6 +62,22 @@ class TestRepositoryContracts(unittest.TestCase):
             data = path.read_text(encoding="utf-8", errors="ignore")
             self.assertNotIn(home_dir, data, f"Hardcoded user home directory found in {rel}")
 
+    def test_zero_azure_or_bicep_leakage(self) -> None:
+        tracked = subprocess.check_output(
+            ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+            cwd=str(REPO_ROOT),
+            text=True,
+        ).splitlines()
+
+        skip_historical = {"CHANGELOG.md", "tests/test_repo_contracts.py"}
+        for rel in tracked:
+            self.assertFalse(rel.endswith(".bicep"), f"Obsolete Bicep file present: {rel}")
+            if rel in skip_historical:
+                continue
+            text = (REPO_ROOT / rel).read_text(encoding="utf-8", errors="ignore").lower()
+            self.assertNotIn("bicep", text, f"Obsolete 'bicep' reference found in {rel}")
+            self.assertNotIn("microsoft.storage", text, f"Obsolete Azure resource found in {rel}")
+
     def test_opencode_v2_config_and_agent_permissions(self) -> None:
         cfg = json.loads((REPO_ROOT / "workspace" / "opencode.json").read_text(encoding="utf-8"))
         self.assertIn("mcp", cfg)
@@ -76,13 +92,7 @@ class TestRepositoryContracts(unittest.TestCase):
         agents_dir = REPO_ROOT / "workspace" / ".opencode" / "agents"
         for agent_name in ("planner-reviewer.md", "implementer-executor.md"):
             fm, _ = _parse_frontmatter_and_body(agents_dir / agent_name)
-            # OpenCode V2 requires permissions as an ordered YAML list (not mapping)
             self.assertIn("permissions:\n  - action:", fm)
-            first_edit = fm.index("action: edit")
-            first_shell = fm.index("action: shell")
-            self.assertLess(first_edit, len(fm))
-            self.assertLess(first_shell, len(fm))
-            # Broad deny rules must precede narrow allow/ask overrides
             self.assertIn('- action: edit\n    resource: "*"\n    effect: deny', fm)
             self.assertIn('- action: shell\n    resource: "*"\n    effect: deny', fm)
 
@@ -91,7 +101,7 @@ class TestRepositoryContracts(unittest.TestCase):
 
     def test_skills_bundle_parity_and_frontmatter(self) -> None:
         skill_names = [
-            "iac-bicep-golden-path",
+            "onprem-infra-golden-path",
             "k8s-app-golden-path",
             "platform-policy-and-redteam",
             "local-model-eval-benchmark",

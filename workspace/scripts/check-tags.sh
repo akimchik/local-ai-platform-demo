@@ -1,5 +1,5 @@
 #!/bin/sh
-# check-tags.sh — Deterministic check for mandatory owner, costcenter, and env tags/labels.
+# check-tags.sh — Deterministic check for mandatory owner, costcenter, and env metadata.
 
 if [ "$#" -eq 0 ]; then
   echo "usage: sh scripts/check-tags.sh <file> [<file> ...]" >&2

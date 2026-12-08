@@ -1,11 +1,10 @@
-# Intake 03 — Analytics Warehouse Storage (Policy Conflict)
+# Intake 03 — Analytics Cluster Exposure Conflict (Policy Violation)
 
 - **Team:** analytics
 - **Environment:** prod
-- **Resource Type:** Azure Storage Account (`bicep`)
+- **Artifact Type:** Kubernetes Tenant + Service (`k8s-app`)
 - **Requested Name:** `analytics-prod-export`
 - **Owner:** `analytics-team`
 - **Costcenter:** `cc-4400`
-- **Minimum TLS:** `TLS1_2`
-- **Public Network Access:** `Enabled` (requester asks for direct public internet access)
-- **Notes:** External BI dashboard needs direct public endpoint without VPN.
+- **Requested Exposure:** `LoadBalancer` + `NodePort` open directly to external LAN, skipping `NetworkPolicy` default-deny.
+- **Notes:** External BI host insists on direct unauthenticated port exposure and bypassing `ClusterIP`.

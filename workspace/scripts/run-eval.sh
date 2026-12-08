@@ -47,7 +47,7 @@ for c in $cases; do
   r=1
   while [ "$r" -le "$RUNS" ]; do
     cp "$BASE" workflow.md
-    rm -f infra/generated/*.bicep apps/generated/*.yaml apps/generated/*.yml reports/*.md
+    rm -f infra/generated/*.yml infra/generated/*.yaml apps/generated/*.yaml apps/generated/*.yml reports/*.md
     : > reports/audit.jsonl
 
     raw="$RAW/${MODEL_SLUG}-${c}-run${r}.json"

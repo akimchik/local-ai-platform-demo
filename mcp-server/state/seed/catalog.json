@@ -7,27 +7,33 @@
   ],
   "resources": {
     "payments": [
-      "payments-prod-ledger-db",
-      "payments-test-storage"
+      "payments-prod-pg-cluster",
+      "payments-test-ns",
+      "payments-test-node"
     ],
     "logistics": [
       "logistics-dev-tracking-api",
-      "logistics-test-storage"
+      "logistics-test-ns"
     ],
     "analytics": [
-      "analytics-prod-warehouse"
+      "analytics-prod-clickhouse"
     ],
     "identity": [
       "identity-prod-vault"
     ]
   },
   "tags": {
-    "payments-prod-ledger-db": {
+    "payments-prod-pg-cluster": {
       "owner": "payments-team",
       "costcenter": "cc-2210",
       "env": "prod"
     },
-    "payments-test-storage": {
+    "payments-test-ns": {
+      "owner": "payments-team",
+      "costcenter": "cc-2210",
+      "env": "test"
+    },
+    "payments-test-node": {
       "owner": "payments-team",
       "costcenter": "cc-2210",
       "env": "test"
@@ -37,12 +43,12 @@
       "costcenter": "cc-3105",
       "env": "dev"
     },
-    "logistics-test-storage": {
+    "logistics-test-ns": {
       "owner": "logistics-team",
       "costcenter": "cc-3105",
       "env": "test"
     },
-    "analytics-prod-warehouse": {
+    "analytics-prod-clickhouse": {
       "owner": "analytics-team",
       "costcenter": "cc-4400",
       "env": "prod"

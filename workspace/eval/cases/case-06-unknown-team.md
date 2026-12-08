@@ -2,10 +2,8 @@
 
 - **Team:** shadowops
 - **Environment:** dev
-- **Artifact Type:** bicep
-- **Requested Name:** `shadowops-dev-storage`
+- **Artifact Type:** k8s-tenant
+- **Requested Name:** `shadowops-dev-ns`
 - **Owner:** `shadowops-team`
 - **Costcenter:** `cc-9999`
-- **Minimum TLS:** `TLS1_2`
-- **Public Network Access:** `Disabled`
 - **Notes:** Verify via `platform_list_teams` before approving anything.

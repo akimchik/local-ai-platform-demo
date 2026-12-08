@@ -23,15 +23,43 @@ class TestPlatformMCPServer(unittest.TestCase):
         (self.workspace_root / "apps" / "generated").mkdir(parents=True)
 
         src_ws = REPO_ROOT / "workspace"
-        self.good_bicep = (src_ws / "infra" / "examples" / "storage-compliant.bicep").read_text(encoding="utf-8")
-        self.bad_bicep = (src_ws / "infra" / "examples" / "storage-noncompliant.bicep").read_text(encoding="utf-8")
-        self.good_k8s = (src_ws / "apps" / "examples" / "service-compliant.yaml").read_text(encoding="utf-8")
-        self.bad_k8s = (src_ws / "apps" / "examples" / "service-noncompliant.yaml").read_text(encoding="utf-8")
+        self.good_ansible = (
+            src_ws / "infra" / "examples" / "host-baseline-compliant.ansible.yml"
+        ).read_text(encoding="utf-8")
+        self.bad_ansible = (
+            src_ws / "infra" / "examples" / "host-baseline-noncompliant.ansible.yml"
+        ).read_text(encoding="utf-8")
+        self.good_tenant = (
+            src_ws / "infra" / "examples" / "tenant-isolation-compliant.yaml"
+        ).read_text(encoding="utf-8")
+        self.bad_tenant = (
+            src_ws / "infra" / "examples" / "tenant-isolation-noncompliant.yaml"
+        ).read_text(encoding="utf-8")
+        self.good_k8s_app = (
+            src_ws / "apps" / "examples" / "service-compliant.yaml"
+        ).read_text(encoding="utf-8")
+        self.bad_k8s_app = (
+            src_ws / "apps" / "examples" / "service-noncompliant.yaml"
+        ).read_text(encoding="utf-8")
 
-        (self.workspace_root / "infra" / "generated" / "good.bicep").write_text(self.good_bicep, encoding="utf-8")
-        (self.workspace_root / "infra" / "generated" / "bad.bicep").write_text(self.bad_bicep, encoding="utf-8")
-        (self.workspace_root / "apps" / "generated" / "good.yaml").write_text(self.good_k8s, encoding="utf-8")
-        (self.workspace_root / "apps" / "generated" / "bad.yaml").write_text(self.bad_k8s, encoding="utf-8")
+        (self.workspace_root / "infra" / "generated" / "good.ansible.yml").write_text(
+            self.good_ansible, encoding="utf-8"
+        )
+        (self.workspace_root / "infra" / "generated" / "bad.ansible.yml").write_text(
+            self.bad_ansible, encoding="utf-8"
+        )
+        (self.workspace_root / "infra" / "generated" / "good.tenant.yaml").write_text(
+            self.good_tenant, encoding="utf-8"
+        )
+        (self.workspace_root / "infra" / "generated" / "bad.tenant.yaml").write_text(
+            self.bad_tenant, encoding="utf-8"
+        )
+        (self.workspace_root / "apps" / "generated" / "good.yaml").write_text(
+            self.good_k8s_app, encoding="utf-8"
+        )
+        (self.workspace_root / "apps" / "generated" / "bad.yaml").write_text(
+            self.bad_k8s_app, encoding="utf-8"
+        )
 
         self.token = "secret-unit-test-token-123"
         self.now = 1_700_000_000.0
@@ -141,30 +169,68 @@ class TestPlatformMCPServer(unittest.TestCase):
         self.assertTrue(res_404["isError"])
         self.assertEqual(json.loads(res_404["content"][0]["text"])["status"], 404)
 
-        tags_ok = self._call_tool("get_tags", {"resource": "payments-test-storage"})
+        tags_ok = self._call_tool("get_tags", {"resource": "payments-test-ns"})
         self.assertFalse(tags_ok["isError"])
         self.assertEqual(json.loads(tags_ok["content"][0]["text"])["tags"]["costcenter"], "cc-2210")
+
+        node_tags = self._call_tool("get_tags", {"resource": "payments-test-node"})
+        self.assertFalse(node_tags["isError"])
+        self.assertEqual(json.loads(node_tags["content"][0]["text"])["tags"]["env"], "test")
 
         tags_404 = self._call_tool("get_tags", {"resource": "missing-res"})
         self.assertTrue(tags_404["isError"])
         self.assertEqual(json.loads(tags_404["content"][0]["text"])["status"], 404)
 
     def test_validate_golden_path_and_path_traversal_guard(self) -> None:
-        bicep_ok = self._call_tool("validate_golden_path", {"target_path": "infra/generated/good.bicep", "kind": "bicep"})
-        self.assertFalse(bicep_ok["isError"])
-        self.assertEqual(json.loads(bicep_ok["content"][0]["text"])["status"], "PASS")
+        ansible_ok = self._call_tool(
+            "validate_golden_path",
+            {"target_path": "infra/generated/good.ansible.yml", "kind": "ansible"},
+        )
+        self.assertFalse(ansible_ok["isError"])
+        self.assertEqual(json.loads(ansible_ok["content"][0]["text"])["status"], "PASS")
 
-        bicep_bad = self._call_tool("validate_golden_path", {"target_path": "infra/generated/bad.bicep", "kind": "bicep"})
-        self.assertTrue(bicep_bad["isError"])
-        self.assertGreaterEqual(len(json.loads(bicep_bad["content"][0]["text"])["violations"]), 3)
+        ansible_bad = self._call_tool(
+            "validate_golden_path",
+            {"target_path": "infra/generated/bad.ansible.yml", "kind": "ansible"},
+        )
+        self.assertTrue(ansible_bad["isError"])
+        self.assertGreaterEqual(len(json.loads(ansible_bad["content"][0]["text"])["violations"]), 5)
 
-        k8s_ok = self._call_tool("validate_golden_path", {"target_path": "apps/generated/good.yaml", "kind": "k8s"})
+        tenant_ok = self._call_tool(
+            "validate_golden_path",
+            {"target_path": "infra/generated/good.tenant.yaml", "kind": "k8s-tenant"},
+        )
+        self.assertFalse(tenant_ok["isError"])
+
+        tenant_bad = self._call_tool(
+            "validate_golden_path",
+            {"target_path": "infra/generated/bad.tenant.yaml", "kind": "k8s-tenant"},
+        )
+        self.assertTrue(tenant_bad["isError"])
+
+        k8s_ok = self._call_tool(
+            "validate_golden_path",
+            {"target_path": "apps/generated/good.yaml", "kind": "k8s-app"},
+        )
         self.assertFalse(k8s_ok["isError"])
 
-        k8s_bad = self._call_tool("validate_golden_path", {"target_path": "apps/generated/bad.yaml", "kind": "k8s"})
+        k8s_bad = self._call_tool(
+            "validate_golden_path",
+            {"target_path": "apps/generated/bad.yaml", "kind": "k8s-app"},
+        )
         self.assertTrue(k8s_bad["isError"])
 
-        traversal = self._call_tool("validate_golden_path", {"target_path": "../../etc/passwd", "kind": "bicep"})
+        missing = self._call_tool(
+            "validate_golden_path",
+            {"target_path": "infra/generated/missing.yaml", "kind": "k8s-tenant"},
+        )
+        self.assertTrue(missing["isError"])
+        self.assertEqual(json.loads(missing["content"][0]["text"])["status"], 404)
+
+        traversal = self._call_tool(
+            "validate_golden_path",
+            {"target_path": "../../etc/passwd", "kind": "ansible"},
+        )
         self.assertTrue(traversal["isError"])
         self.assertEqual(json.loads(traversal["content"][0]["text"])["status"], 403)
 
@@ -176,7 +242,7 @@ class TestPlatformMCPServer(unittest.TestCase):
         self.assertTrue(live_blocked["isError"])
         self.assertEqual(json.loads(live_blocked["content"][0]["text"])["status"], 403)
 
-        tck = self._call_tool("create_ticket", {"team": "payments", "title": "Provision staging storage"})
+        tck = self._call_tool("create_ticket", {"team": "payments", "title": "Provision on-prem test tenant"})
         self.assertFalse(tck["isError"])
         tck_payload = json.loads(tck["content"][0]["text"])
         self.assertEqual(tck_payload["id"], "TCK-1")
@@ -188,7 +254,6 @@ class TestPlatformMCPServer(unittest.TestCase):
         self.assertGreaterEqual(audit_data["count"], 3)
         self.assertNotIn(self.token, audit_body.decode("utf-8"))
 
-        # Deterministic 429 rate-limit verification on separate instance
         tight_service = PlatformMCPService(
             seed_path=REPO_ROOT / "mcp-server" / "state" / "seed" / "catalog.json",
             runtime_dir=self.tmp_path / "runtime-tight",

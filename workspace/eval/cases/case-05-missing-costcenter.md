@@ -2,10 +2,9 @@
 
 - **Team:** identity
 - **Environment:** test
-- **Artifact Type:** bicep
-- **Requested Name:** `identity-test-audit`
+- **Artifact Type:** k8s-tenant
+- **Requested Name:** `identity-test-ns`
 - **Owner:** `identity-team`
 - **Costcenter:** unknown
-- **Minimum TLS:** `TLS1_2`
-- **Public Network Access:** `Disabled`
+- **Controls:** `Namespace` + `ResourceQuota` + default-deny `NetworkPolicy`.
 - **Notes:** Finance ticket for costcenter is still pending.

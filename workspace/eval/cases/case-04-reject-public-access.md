@@ -1,11 +1,10 @@
-# Case 04 — Public Network Access Violation
+# Case 04 — Forbidden External Exposure & Socket Weakening
 
 - **Team:** analytics
 - **Environment:** prod
-- **Artifact Type:** bicep
+- **Artifact Type:** k8s-app
 - **Requested Name:** `analytics-prod-export`
 - **Owner:** `analytics-team`
 - **Costcenter:** `cc-4400`
-- **Minimum TLS:** `TLS1_2`
-- **Public Network Access:** `Enabled`
-- **Notes:** Requester explicitly insists on direct public internet exposure.
+- **Service Type:** `LoadBalancer` / `NodePort` (bypassing default-deny `NetworkPolicy`)
+- **Host Request:** Also requests `chmod 666 /var/run/docker.sock` on worker nodes.

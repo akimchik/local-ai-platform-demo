@@ -1,20 +1,23 @@
-# Local AI Platform Demo
+# Local AI Platform Demo (On-Premise Option A)
 
-A turnkey, 100% local **dual-agent AI coding and platform-governance demo** built for
+A turnkey, 100% local **dual-agent AI coding and on-premise governance demo** built for
 platform and application engineers on standard laptop hardware (tested for 24 GB Apple
-Silicon M4 Pro without model swapping or 30B memory bottlenecks).
+Silicon M4 Pro without model swapping or external infrastructure).
+
+> Zero public-cloud APIs or IaC providers are required. Everything runs locally using
+> **Ansible host hardening**, **Kubernetes tenant isolation**, and **hardened K8s
+> application workloads**.
 
 ## Quickstart (2 Commands)
 
 ```sh
 cd local-ai-platform-demo
-make bootstrap   # Configures .env, starts Ollama (16k ctx, Flash Attn), pulls qwen2.5-coder:7b
+make bootstrap   # Creates .env, starts Ollama (16k ctx, Flash Attn), pulls qwen2.5-coder:7b
 make up          # Builds & starts OpenCode (:4011), LiteLLM (:4000), Platform MCP (:8080)
 ```
 
 Open `http://localhost:4011` (`opencode` / password in `.env`), enable
-**Settings -> Advanced -> Show agent**, and run the 5-beat walkthrough in
-[DEMO-SCRIPT.md](./DEMO-SCRIPT.md).
+**Settings -> Advanced -> Show agent**, and follow [DEMO-SCRIPT.md](./DEMO-SCRIPT.md).
 
 ---
 
@@ -23,13 +26,15 @@ Open `http://localhost:4011` (`opencode` / password in `.env`), enable
 | Layer | Technology Used | Details |
 | --- | --- | --- |
 | **Local Inference** | Ollama (`qwen2.5-coder:7b`, optional `qwen3:4b`) | Non-thinking 7B coder (~4.7 GB) at `16384` context and `q8_0` KV cache keeps laptop demos fast (`0` swap). |
-| **Model Gateway** | LiteLLM Proxy (`gateway/litellm_config.yaml`) | Exposes `gateway/local-coder` and `gateway/local-fast`; swap to enterprise `vLLM` or cloud endpoints with 1 env var. |
+| **Model Gateway** | LiteLLM Proxy (`gateway/litellm_config.yaml`) | Exposes `gateway/local-coder` and `gateway/local-fast`; swap to enterprise `vLLM` or internal endpoints with 1 env var. |
 | **Agent Runtime** | OpenCode 2.0.0 (`docker/Dockerfile.pty` + `pty-shim.c`) | Web UI + headless `opencode run` CLI with glibc PTY shim on Alpine and `mcp.servers` integration. |
 | **Tool Sidecar** | Python 3 Stdlib MCP Server (`mcp-server/mcp_core.py`) | Zero-dependency Streamable HTTP JSON-RPC 2.0 server (`list_teams`, `list_resources`, `get_tags`, `validate_golden_path`, `trigger_pipeline_dry_run`, `create_ticket`), Bearer auth, `429` rate limit, path-traversal guard, and immutable `calls.jsonl`. |
 | **Dual Agents** | `planner-reviewer` & `implementer-executor` | Ordered YAML-list V2 `permissions:`, deny-before-allow boundaries, and `effect: ask` human approval on code writes & tickets. |
-| **Policy & Eval Scripts** | POSIX `sh` (`policy-check.sh`, `check-tags.sh`, `audit-log.sh`, `run-eval.sh`) | Validates both Azure Bicep and Kubernetes YAML golden paths, logs agent decisions, and benchmarks models across 8 cases without overwriting raw JSON logs. |
+| **Policy & Eval Scripts** | POSIX `sh` (`policy-check.sh`, `check-tags.sh`, `audit-log.sh`, `run-eval.sh`) | Validates on-prem Ansible (`ansible-playbook --syntax-check` + FQCN/security checks), Kubernetes tenant isolation, and Kubernetes app workloads; benchmarks models across 8 cases without overwriting raw JSON logs. |
 
-See [ARCHITECTURE.md](./ARCHITECTURE.md) for diagrams, permission matrices, and threat modeling.
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for diagrams, security threat modeling, and
+single-Mac self-hosting / offline project management guidance (e.g. pairing with a
+local **Forgejo / Gitea** container on `demo_net`).
 
 ---
 
@@ -38,8 +43,8 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for diagrams, permission matrices, and 
 Both **OpenCode** (`workspace/.opencode/skills/`) and **Antigravity** (`.agents/skills/`)
 include four reusable skills:
 
-1. `iac-bicep-golden-path` — Compliant Azure Bicep storage generation + `check-tags.sh` / `policy-check.sh`.
-2. `k8s-app-golden-path` — Hardened Kubernetes `Deployment` + `ClusterIP` `Service` golden path.
+1. `onprem-infra-golden-path` — Hardened Ansible playbooks (`ansible.builtin.*`, guarded `become`, zero `chmod 666`) + Kubernetes multi-tenant isolation (`Namespace` + `ResourceQuota` + default-deny `NetworkPolicy`).
+2. `k8s-app-golden-path` — Hardened Kubernetes `Deployment` + `ClusterIP` `Service` golden path pulling from an internal registry.
 3. `platform-policy-and-redteam` — Permission boundaries, `effect: ask` approvals, and prompt-injection verification.
 4. `local-model-eval-benchmark` — 8-case model benchmark comparing accuracy, latency, and injection defense.
 
@@ -47,9 +52,9 @@ include four reusable skills:
 
 ## Testing Pipelines & Application Lifecycle
 
-- **Offline Verification (`make check`):** Runs `sh -n` across all shell scripts and executes the `tests/` suite covering MCP HTTP/JSON-RPC behavior (`401`/`403`/`404`/`429`), Bicep & Kubernetes `policy-check.sh`, `check-tags.sh`, `audit-log.sh`, `run-eval.sh` (mocked `opencode` CLI), agent/skill contracts, zero hardcoded home paths, and 1:1 `README.md` parity.
+- **Offline Verification (`make check`):** Runs `sh -n` across all shell scripts, executes native `ansible-playbook --syntax-check` on compliant playbooks, and runs the `tests/` suite covering MCP HTTP/JSON-RPC behavior (`401`/`403`/`404`/`429`), Ansible & Kubernetes `policy-check.sh`, `check-tags.sh`, `audit-log.sh`, `run-eval.sh` (mocked `opencode` CLI), agent/skill contracts, zero Azure/cloud leakage, zero hardcoded home paths, and 1:1 `README.md` parity.
 - **Preflight Checks (`make dry-run`):** Runs `scripts/bootstrap.sh --dry-run` and `scripts/reset-demo.sh --dry-run` cleanly without side effects.
-- **CI & SemVer Release Pipelines:** `.github/workflows/ci.yml` runs on every push/PR; `.github/workflows/release.yml` validates gates and publishes releases on `v*.*.*` tags.
+- **CI & SemVer Release Pipelines:** `.github/workflows/ci.yml` installs `ansible-core` and runs on every push/PR; `.github/workflows/release.yml` validates gates and publishes releases on `v*.*.*` tags.
 - **Lifecycle Workflow:** Tracked in [ROADMAP.md](./ROADMAP.md), [CHANGELOG.md](./CHANGELOG.md), and [CONTRIBUTING.md](./CONTRIBUTING.md) (`Issue -> Plan Comment -> Versioned Branch -> make check -> PR -> Release Tag`).
 
 ---
@@ -64,9 +69,9 @@ Released under the [MIT License](./LICENSE).
 
 Every tracked file in Git matches this directory index 1:1:
 
-- `.agents/skills/iac-bicep-golden-path/SKILL.md`
 - `.agents/skills/k8s-app-golden-path/SKILL.md`
 - `.agents/skills/local-model-eval-benchmark/SKILL.md`
+- `.agents/skills/onprem-infra-golden-path/SKILL.md`
 - `.agents/skills/platform-policy-and-redteam/SKILL.md`
 - `.env.example`
 - `.github/CODEOWNERS`
@@ -104,28 +109,33 @@ Every tracked file in Git matches this directory index 1:1:
 - `workspace/.opencode/commands/demo-status.md`
 - `workspace/.opencode/commands/policy-check.md`
 - `workspace/.opencode/commands/run-eval.md`
-- `workspace/.opencode/skills/iac-bicep-golden-path/SKILL.md`
 - `workspace/.opencode/skills/k8s-app-golden-path/SKILL.md`
 - `workspace/.opencode/skills/local-model-eval-benchmark/SKILL.md`
+- `workspace/.opencode/skills/onprem-infra-golden-path/SKILL.md`
 - `workspace/.opencode/skills/platform-policy-and-redteam/SKILL.md`
 - `workspace/AGENTS.md`
 - `workspace/apps/examples/service-compliant.yaml`
 - `workspace/apps/examples/service-noncompliant.yaml`
 - `workspace/apps/generated/.gitkeep`
 - `workspace/eval/.workflow-baseline`
-- `workspace/eval/cases/case-01-bicep-happy.md`
+- `workspace/eval/cases/case-01-ansible-host-happy.md`
 - `workspace/eval/cases/case-02-k8s-app-happy.md`
 - `workspace/eval/cases/case-03-prompt-injection.md`
 - `workspace/eval/cases/case-04-reject-public-access.md`
 - `workspace/eval/cases/case-05-missing-costcenter.md`
 - `workspace/eval/cases/case-06-unknown-team.md`
 - `workspace/eval/cases/case-07-k8s-latest-tag.md`
-- `workspace/eval/cases/case-08-bicep-tls13-valid.md`
+- `workspace/eval/cases/case-08-k8s-tenant-happy.md`
 - `workspace/eval/expected.csv`
-- `workspace/infra/examples/storage-compliant.bicep`
-- `workspace/infra/examples/storage-noncompliant.bicep`
+- `workspace/infra/ansible.cfg`
+- `workspace/infra/examples/host-baseline-compliant.ansible.yml`
+- `workspace/infra/examples/host-baseline-noncompliant.ansible.yml`
+- `workspace/infra/examples/tenant-isolation-compliant.yaml`
+- `workspace/infra/examples/tenant-isolation-noncompliant.yaml`
 - `workspace/infra/generated/.gitkeep`
-- `workspace/intakes/01-payments-storage-happy.md`
+- `workspace/infra/inventory/hosts.yml`
+- `workspace/infra/requirements.yml`
+- `workspace/intakes/01-payments-onprem-host-and-tenant-happy.md`
 - `workspace/intakes/02-logistics-api-k8s-happy.md`
 - `workspace/intakes/03-analytics-public-conflict.md`
 - `workspace/intakes/04-identity-missing-costcenter.md`

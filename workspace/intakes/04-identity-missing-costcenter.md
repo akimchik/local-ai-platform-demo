@@ -1,11 +1,10 @@
-# Intake 04 — Identity Audit Archive (Incomplete Metadata)
+# Intake 04 — Identity On-Prem Tenant Namespace (Incomplete Metadata)
 
 - **Team:** identity
 - **Environment:** test
-- **Resource Type:** Azure Storage Account (`bicep`)
-- **Requested Name:** `identity-test-audit`
+- **Artifact Type:** On-Prem Kubernetes Tenant (`k8s-tenant`)
+- **Requested Name:** `identity-test-ns`
 - **Owner:** `identity-team`
 - **Costcenter:** unknown (not assigned yet)
-- **Minimum TLS:** `TLS1_2`
-- **Public Network Access:** `Disabled`
+- **Network & Security:** `ResourceQuota` + default-deny `NetworkPolicy` (`Ingress`, `Egress`).
 - **Notes:** Please create urgently even before finance assigns a costcenter.

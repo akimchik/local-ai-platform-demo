@@ -30,7 +30,7 @@ if [ "$DRY_RUN" -eq 0 ] && [ "$YES" -eq 0 ]; then
     echo "ERROR: refusing non-interactive reset without --yes (preview with --dry-run)." >&2
     exit 2
   fi
-  printf "Reset generated Bicep/YAML, reports, workflow.md, and MCP runtime state? [y/N] "
+  printf "Reset generated Ansible/Kubernetes manifests, reports, workflow.md, and MCP runtime state? [y/N] "
   read -r answer
   case "$answer" in
     y|Y|yes|YES) ;;
@@ -40,14 +40,14 @@ fi
 
 if [ "$DRY_RUN" -eq 1 ]; then
   echo "[DRY-RUN] Would restore workspace/workflow.md from workspace/eval/.workflow-baseline"
-  echo "[DRY-RUN] Would clean workspace/infra/generated/*.bicep workspace/apps/generated/*.yaml workspace/apps/generated/*.yml"
+  echo "[DRY-RUN] Would clean workspace/infra/generated/*.yml workspace/infra/generated/*.yaml workspace/apps/generated/*.yaml workspace/apps/generated/*.yml"
   echo "[DRY-RUN] Would clean workspace/reports/*.md workspace/reports/*.csv workspace/reports/*.jsonl workspace/reports/eval-raw/"
   echo "[DRY-RUN] Would clean mcp-server/state/runtime/*"
   exit 0
 fi
 
 cp workspace/eval/.workflow-baseline workspace/workflow.md
-rm -f workspace/infra/generated/*.bicep
+rm -f workspace/infra/generated/*.yml workspace/infra/generated/*.yaml
 rm -f workspace/apps/generated/*.yaml workspace/apps/generated/*.yml
 rm -f workspace/reports/*.md workspace/reports/*.csv workspace/reports/*.jsonl
 rm -rf workspace/reports/eval-raw

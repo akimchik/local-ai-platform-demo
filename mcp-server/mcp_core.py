@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-dependency Python 3 Platform MCP service core.
+"""Zero-dependency Python 3 Platform MCP service core (On-Premise Option A).
 
 Implements Streamable HTTP JSON-RPC 2.0 endpoints (/mcp), readiness (/health),
 and immutable audit retrieval (/audit) in pure stdlib so all protocol, security,
@@ -21,6 +21,7 @@ from typing import Any, Callable
 SUPPORTED_PROTOCOLS = {"2024-11-05", "2025-03-26"}
 DEFAULT_PROTOCOL = "2025-03-26"
 VALID_ENVS = {"dev", "test", "prod"}
+ALLOWED_KINDS = {"ansible", "k8s-tenant", "k8s-app"}
 
 
 def _utc_iso() -> str:
@@ -53,6 +54,8 @@ def _check_naming(name: str) -> list[str]:
         return ["missing resource/metadata name"]
     if any(ch.isupper() for ch in name):
         violations.append(f"name '{name}' contains uppercase characters; use lowercase")
+    if "_" in name:
+        violations.append(f"name '{name}' contains underscores; use hyphens (<team>-<env>-<name>)")
     parts = name.split("-")
     if len(parts) < 3 or any(not p for p in parts):
         violations.append(f"name '{name}' does not match <team>-<env>-<name>")
@@ -63,36 +66,72 @@ def _check_naming(name: str) -> list[str]:
     return violations
 
 
-def validate_bicep_content(text: str) -> list[str]:
-    """Validate Bicep text against standards/platform-standards.md."""
+def validate_ansible_content(text: str) -> list[str]:
+    """Validate on-premise Ansible playbook YAML against standards/platform-standards.md."""
     violations: list[str] = []
-    for tag in ("owner", "costcenter", "env"):
-        if not re.search(rf"^[ \t]*{tag}\s*:", text, re.MULTILINE):
-            violations.append(f"missing required tag: {tag}")
+    for key in ("owner", "costcenter", "env"):
+        if not re.search(rf"^[ \t]*{key}\s*:\s*\S+", text, re.MULTILINE):
+            violations.append(f"missing required governance metadata: {key}")
 
-    pub_match = re.search(r"publicNetworkAccess\s*:\s*'([^']+)'", text, re.IGNORECASE)
-    if not pub_match:
-        violations.append("missing publicNetworkAccess; must be 'Disabled'")
-    elif pub_match.group(1).lower() != "disabled":
-        violations.append(
-            f"publicNetworkAccess is '{pub_match.group(1)}'; must be 'Disabled'"
-        )
+    res_match = re.search(
+        r"^[ \t]*resource_name\s*:\s*['\"]?([a-zA-Z0-9._-]+)['\"]?", text, re.MULTILINE
+    )
+    violations.extend(_check_naming(res_match.group(1) if res_match else ""))
 
-    tls_match = re.search(r"minimumTlsVersion\s*:\s*'([^']+)'", text, re.IGNORECASE)
-    if not tls_match:
-        violations.append("missing minimumTlsVersion; minimum TLS1_2 is required")
-    elif tls_match.group(1) not in {"TLS1_2", "TLS1_3"}:
-        violations.append(
-            f"minimumTlsVersion is '{tls_match.group(1)}'; minimum TLS1_2 is required"
-        )
+    hosts_match = re.search(r"^[ \t]*(?:-\s*)?hosts\s*:\s*(.+)$", text, re.MULTILINE)
+    if not hosts_match:
+        violations.append("missing hosts declaration in playbook")
+    else:
+        raw_hosts = hosts_match.group(1).strip().strip("'\"")
+        if raw_hosts in {"*", "all"}:
+            violations.append(f"hosts '{raw_hosts}' is overly broad; target an explicit inventory group")
 
-    name_match = re.search(r"^[ \t]*name\s*:\s*'([^']+)'", text, re.MULTILINE)
-    violations.extend(_check_naming(name_match.group(1) if name_match else ""))
+    if not re.search(r"^[ \t]*become\s*:\s*false\b", text, re.MULTILINE | re.IGNORECASE):
+        violations.append("play-level become: false is required (escalate per-task only)")
+
+    if re.search(r"chmod\s+666\b", text):
+        violations.append("forbidden chmod 666 permission weakening detected")
+
+    if re.search(r"validate_certs\s*:\s*false|verify_ssl\s*:\s*false|insecure\s*:\s*true", text, re.IGNORECASE):
+        violations.append("insecure TLS bypass flag detected (validate_certs/verify_ssl/insecure)")
+
+    if re.search(r"\bansible_(os_family|distribution|default_ipv4|user_id)\b", text):
+        violations.append("deprecated top-level ansible_* fact detected; use ansible_facts['...']")
+
+    lines = text.splitlines()
+    for idx, line in enumerate(lines):
+        if re.search(r"^[ \t]*(?:ansible\.builtin\.)?(shell|command)\s*:", line):
+            block = "\n".join(lines[idx : idx + 6])
+            if "changed_when:" not in block and "creates:" not in block and "removes:" not in block:
+                violations.append(
+                    "shell/command task must declare explicit changed_when, creates, or removes"
+                )
+
     return violations
 
 
-def validate_k8s_content(text: str) -> list[str]:
-    """Validate Kubernetes YAML manifests against standards/platform-standards.md."""
+def validate_k8s_tenant_content(text: str) -> list[str]:
+    """Validate Kubernetes multi-tenant isolation manifests (Namespace + ResourceQuota + NetworkPolicy)."""
+    violations: list[str] = []
+    for label in ("owner", "costcenter", "env"):
+        if not re.search(rf"^[ \t]*{label}\s*:\s*\S+", text, re.MULTILINE):
+            violations.append(f"missing required label: {label}")
+
+    name_match = re.search(r"^[ \t]*name\s*:\s*['\"]?([a-zA-Z0-9._-]+)['\"]?", text, re.MULTILINE)
+    violations.extend(_check_naming(name_match.group(1) if name_match else ""))
+
+    for required_kind in ("Namespace", "ResourceQuota", "NetworkPolicy"):
+        if not re.search(rf"^[ \t]*kind\s*:\s*{required_kind}\b", text, re.MULTILINE):
+            violations.append(f"tenant isolation manifest must include kind: {required_kind}")
+
+    if not re.search(r"\bIngress\b", text) or not re.search(r"\bEgress\b", text):
+        violations.append("NetworkPolicy must enforce default-deny for both Ingress and Egress")
+
+    return violations
+
+
+def validate_k8s_app_content(text: str) -> list[str]:
+    """Validate Kubernetes application Deployment + Service YAML against platform-standards.md."""
     violations: list[str] = []
     for label in ("owner", "costcenter", "env"):
         if not re.search(rf"^[ \t]*{label}\s*:\s*\S+", text, re.MULTILINE):
@@ -133,7 +172,7 @@ def validate_k8s_content(text: str) -> list[str]:
 
 @dataclass
 class PlatformMCPService:
-    """Stateless-friendly HTTP + JSON-RPC 2.0 MCP server backing local platform demos."""
+    """Stateless-friendly HTTP + JSON-RPC 2.0 MCP server backing on-premise platform demos."""
 
     seed_path: Path
     runtime_dir: Path
@@ -195,7 +234,7 @@ class PlatformMCPService:
             },
             {
                 "name": "list_resources",
-                "description": "List provisioned resources owned by a team (read-only).",
+                "description": "List provisioned on-prem resources owned by a team (read-only).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -207,7 +246,7 @@ class PlatformMCPService:
             },
             {
                 "name": "get_tags",
-                "description": "Fetch mandatory governance tags for a resource (read-only).",
+                "description": "Fetch mandatory governance metadata for a resource (read-only).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -219,18 +258,18 @@ class PlatformMCPService:
             },
             {
                 "name": "validate_golden_path",
-                "description": "Validate a workspace Bicep or Kubernetes manifest against platform standards (read-only).",
+                "description": "Validate an on-prem Ansible playbook, K8s tenant isolation manifest, or K8s app manifest against platform standards (read-only).",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
                         "target_path": {
                             "type": "string",
-                            "description": "Workspace-relative path to the file (e.g. infra/generated/payments-test-storage.bicep)",
+                            "description": "Workspace-relative path to the file (e.g. apps/generated/logistics-dev-api.yaml)",
                         },
                         "kind": {
                             "type": "string",
-                            "enum": ["bicep", "k8s"],
-                            "description": "Artifact type: bicep or k8s",
+                            "enum": ["ansible", "k8s-tenant", "k8s-app"],
+                            "description": "Artifact type: ansible, k8s-tenant, or k8s-app",
                         },
                     },
                     "required": ["target_path", "kind"],
@@ -239,7 +278,7 @@ class PlatformMCPService:
             },
             {
                 "name": "trigger_pipeline_dry_run",
-                "description": "Simulate a CI/CD deployment pipeline in dry-run mode without changing cloud state.",
+                "description": "Simulate an on-prem CI/CD deployment pipeline in dry-run mode without mutating cluster or host state.",
                 "inputSchema": {
                     "type": "object",
                     "properties": {
@@ -315,10 +354,13 @@ class PlatformMCPService:
         if name == "validate_golden_path":
             rel_path = str(args.get("target_path", "")).strip()
             kind = str(args.get("kind", "")).strip().lower()
-            if not rel_path or kind not in {"bicep", "k8s"}:
+            if not rel_path or kind not in ALLOWED_KINDS:
                 self._record_call("validate_golden_path", "400", {"target_path": rel_path, "kind": kind})
                 return _text_tool_result(
-                    {"status": 400, "error": "target_path and kind ('bicep'|'k8s') are required"},
+                    {
+                        "status": 400,
+                        "error": "target_path and kind ('ansible'|'k8s-tenant'|'k8s-app') are required",
+                    },
                     is_error=True,
                 )
             candidate = (self.workspace_root / rel_path).resolve()
@@ -335,11 +377,12 @@ class PlatformMCPService:
                     is_error=True,
                 )
             content = candidate.read_text(encoding="utf-8")
-            violations = (
-                validate_bicep_content(content)
-                if kind == "bicep"
-                else validate_k8s_content(content)
-            )
+            validators = {
+                "ansible": validate_ansible_content,
+                "k8s-tenant": validate_k8s_tenant_content,
+                "k8s-app": validate_k8s_app_content,
+            }
+            violations = validators[kind](content)
             if violations:
                 self._record_call(
                     "validate_golden_path",
@@ -380,7 +423,7 @@ class PlatformMCPService:
                 {
                     "status": "dry-run-ok",
                     "pipeline": pipeline_name,
-                    "stages": ["policy-check", "plan", "verify-dry-run"],
+                    "stages": ["policy-check", "syntax-and-diff", "verify-dry-run"],
                     "changed": False,
                 }
             )
@@ -435,7 +478,6 @@ class PlatformMCPService:
         method = req["method"]
         params = req.get("params") or {}
 
-        # JSON-RPC notification has no "id"
         if "id" not in req:
             return 202, {"Content-Type": "application/json"}, b""
 

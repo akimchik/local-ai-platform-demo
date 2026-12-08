@@ -26,5 +26,5 @@ application and platform security baselines.
    ```sh
    sh scripts/policy-check.sh apps/generated/<file>.yaml
    ```
-   and MCP tool `platform_validate_golden_path` (`kind: "k8s"`).
+   and MCP tool `platform_validate_golden_path` (`kind: "k8s-app"`).
 5. Run `platform_trigger_pipeline_dry_run` and log the result in `reports/audit.jsonl`.

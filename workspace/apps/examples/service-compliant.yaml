@@ -23,7 +23,7 @@ spec:
         runAsNonRoot: true
       containers:
         - name: api
-          image: ghcr.io/demo/logistics-api:1.4.2
+          image: registry.internal.local/logistics/tracking-api:1.4.2
           securityContext:
             allowPrivilegeEscalation: false
           resources:

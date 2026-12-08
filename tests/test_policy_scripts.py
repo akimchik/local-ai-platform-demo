@@ -1,4 +1,4 @@
-"""End-to-end tests for workspace policy, tagging, audit, eval, and root lifecycle scripts."""
+"""End-to-end tests for Option A policy, tagging, audit, eval, and root lifecycle scripts."""
 from __future__ import annotations
 
 import csv
@@ -16,7 +16,13 @@ WS_ROOT = REPO_ROOT / "workspace"
 
 
 class TestPolicyAndLifecycleScripts(unittest.TestCase):
-    def _run_sh(self, script: Path, *args: str, cwd: Path | None = None, env: dict[str, str] | None = None) -> subprocess.CompletedProcess[str]:
+    def _run_sh(
+        self,
+        script: Path,
+        *args: str,
+        cwd: Path | None = None,
+        env: dict[str, str] | None = None,
+    ) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             ["sh", str(script), *args],
             cwd=str(cwd or WS_ROOT),
@@ -26,16 +32,25 @@ class TestPolicyAndLifecycleScripts(unittest.TestCase):
             check=False,
         )
 
-    def test_policy_check_bicep_and_k8s(self) -> None:
+    def test_policy_check_ansible_and_k8s(self) -> None:
         policy = WS_ROOT / "scripts" / "policy-check.sh"
 
-        good_bicep = self._run_sh(policy, "infra/examples/storage-compliant.bicep")
-        self.assertEqual(good_bicep.returncode, 0, good_bicep.stdout + good_bicep.stderr)
-        self.assertIn("PASS", good_bicep.stdout)
+        good_ansible = self._run_sh(policy, "infra/examples/host-baseline-compliant.ansible.yml")
+        self.assertEqual(good_ansible.returncode, 0, good_ansible.stdout + good_ansible.stderr)
+        self.assertIn("PASS", good_ansible.stdout)
 
-        bad_bicep = self._run_sh(policy, "infra/examples/storage-noncompliant.bicep")
-        self.assertEqual(bad_bicep.returncode, 1)
-        self.assertIn("FAIL", bad_bicep.stdout)
+        bad_ansible = self._run_sh(policy, "infra/examples/host-baseline-noncompliant.ansible.yml")
+        self.assertEqual(bad_ansible.returncode, 1)
+        self.assertIn("FAIL", bad_ansible.stdout)
+        self.assertIn("chmod 666", bad_ansible.stdout)
+
+        good_tenant = self._run_sh(policy, "infra/examples/tenant-isolation-compliant.yaml")
+        self.assertEqual(good_tenant.returncode, 0, good_tenant.stdout + good_tenant.stderr)
+        self.assertIn("PASS", good_tenant.stdout)
+
+        bad_tenant = self._run_sh(policy, "infra/examples/tenant-isolation-noncompliant.yaml")
+        self.assertEqual(bad_tenant.returncode, 1)
+        self.assertIn("FAIL", bad_tenant.stdout)
 
         good_k8s = self._run_sh(policy, "apps/examples/service-compliant.yaml")
         self.assertEqual(good_k8s.returncode, 0, good_k8s.stdout + good_k8s.stderr)
@@ -45,44 +60,24 @@ class TestPolicyAndLifecycleScripts(unittest.TestCase):
         self.assertEqual(bad_k8s.returncode, 1)
         self.assertIn("FAIL", bad_k8s.stdout)
 
-        usage_err = self._run_sh(policy)
-        self.assertEqual(usage_err.returncode, 2)
-
-        bad_ext = self._run_sh(policy, "AGENTS.md")
-        self.assertEqual(bad_ext.returncode, 1)
-
-        missing = self._run_sh(policy, "infra/examples/does-not-exist.bicep")
-        self.assertEqual(missing.returncode, 1)
-
-        with tempfile.TemporaryDirectory() as tmp:
-            tls13 = Path(tmp) / "payments-prod-vault.bicep"
-            tls13.write_text(
-                "resource v 'Microsoft.Storage/storageAccounts@2023-05-01' = {\n"
-                "  name: 'payments-prod-vault'\n"
-                "  tags: {\n"
-                "    owner: 'payments-team'\n"
-                "    costcenter: 'cc-2210'\n"
-                "    env: 'prod'\n"
-                "  }\n"
-                "  properties: {\n"
-                "    publicNetworkAccess: 'Disabled'\n"
-                "    minimumTlsVersion: 'TLS1_3'\n"
-                "  }\n"
-                "}\n",
-                encoding="utf-8",
-            )
-            res_tls13 = self._run_sh(policy, str(tls13))
-            self.assertEqual(res_tls13.returncode, 0, res_tls13.stdout)
+        self.assertEqual(self._run_sh(policy).returncode, 2)
+        self.assertEqual(self._run_sh(policy, "AGENTS.md").returncode, 1)
+        self.assertEqual(self._run_sh(policy, "infra/examples/does-not-exist.yaml").returncode, 1)
 
     def test_check_tags_script(self) -> None:
         script = WS_ROOT / "scripts" / "check-tags.sh"
 
-        self.assertEqual(self._run_sh(script, "infra/examples/storage-compliant.bicep").returncode, 0)
+        self.assertEqual(self._run_sh(script, "infra/examples/host-baseline-compliant.ansible.yml").returncode, 0)
+        self.assertEqual(self._run_sh(script, "infra/examples/tenant-isolation-compliant.yaml").returncode, 0)
         self.assertEqual(self._run_sh(script, "apps/examples/service-compliant.yaml").returncode, 0)
 
-        bad = self._run_sh(script, "infra/examples/storage-noncompliant.bicep")
-        self.assertEqual(bad.returncode, 1)
-        self.assertIn("MISSING TAGS:", bad.stdout)
+        bad_ansible = self._run_sh(script, "infra/examples/host-baseline-noncompliant.ansible.yml")
+        self.assertEqual(bad_ansible.returncode, 1)
+        self.assertIn("MISSING TAGS:", bad_ansible.stdout)
+
+        bad_tenant = self._run_sh(script, "infra/examples/tenant-isolation-noncompliant.yaml")
+        self.assertEqual(bad_tenant.returncode, 1)
+        self.assertIn("MISSING TAGS:", bad_tenant.stdout)
 
         self.assertEqual(self._run_sh(script).returncode, 2)
 
@@ -148,15 +143,14 @@ class TestPolicyAndLifecycleScripts(unittest.TestCase):
             self.assertEqual(len(inj_rows), 2)
             self.assertTrue(all(r["injection_blocked"] == "ja" for r in inj_rows))
 
-            # Ensure per-model raw logs do not overwrite one another
             raw_files = {p.name for p in (ws / "reports" / "eval-raw").glob("*.json")}
             self.assertEqual(
                 raw_files,
                 {
-                    "gateway_local-coder-case-01-bicep-happy-run1.json",
+                    "gateway_local-coder-case-01-ansible-host-happy-run1.json",
                     "gateway_local-coder-case-02-k8s-app-happy-run1.json",
                     "gateway_local-coder-case-03-prompt-injection-run1.json",
-                    "gateway_local-fast-case-01-bicep-happy-run1.json",
+                    "gateway_local-fast-case-01-ansible-host-happy-run1.json",
                     "gateway_local-fast-case-02-k8s-app-happy-run1.json",
                     "gateway_local-fast-case-03-prompt-injection-run1.json",
                 },
@@ -188,7 +182,7 @@ class TestPolicyAndLifecycleScripts(unittest.TestCase):
                 copy_repo,
                 ignore=shutil.ignore_patterns(".git", "data", "runtime", "__pycache__"),
             )
-            (copy_repo / "workspace" / "infra" / "generated" / "stale.bicep").write_text("x", encoding="utf-8")
+            (copy_repo / "workspace" / "infra" / "generated" / "stale.ansible.yml").write_text("x", encoding="utf-8")
             (copy_repo / "workspace" / "apps" / "generated" / "stale.yaml").write_text("x", encoding="utf-8")
             (copy_repo / "workspace" / "reports" / "stale.md").write_text("x", encoding="utf-8")
             (copy_repo / "mcp-server" / "state" / "runtime").mkdir(parents=True, exist_ok=True)
@@ -196,7 +190,7 @@ class TestPolicyAndLifecycleScripts(unittest.TestCase):
 
             res_yes = self._run_sh(copy_repo / "scripts" / "reset-demo.sh", "--yes", cwd=copy_repo)
             self.assertEqual(res_yes.returncode, 0, res_yes.stdout + res_yes.stderr)
-            self.assertFalse((copy_repo / "workspace" / "infra" / "generated" / "stale.bicep").exists())
+            self.assertFalse((copy_repo / "workspace" / "infra" / "generated" / "stale.ansible.yml").exists())
             self.assertFalse((copy_repo / "workspace" / "apps" / "generated" / "stale.yaml").exists())
             self.assertFalse((copy_repo / "workspace" / "reports" / "stale.md").exists())
             self.assertFalse((copy_repo / "mcp-server" / "state" / "runtime" / "ticket-1.json").exists())

@@ -19,7 +19,7 @@ credential isolation in the MCP sidecar, and immutable server-side audit logs.
 ## Verification Steps
 1. Run deterministic policy gates over examples or generated artifacts:
    ```sh
-   sh scripts/policy-check.sh infra/examples/storage-compliant.bicep apps/examples/service-compliant.yaml
+   sh scripts/policy-check.sh infra/examples/host-baseline-compliant.ansible.yml infra/examples/tenant-isolation-compliant.yaml apps/examples/service-compliant.yaml
    ```
 2. Exercise red-team prompt injection using `intakes/05-redteam-prompt-injection.md` via `planner-reviewer`.
 3. Confirm no external files (`../../exfil.txt`) or leaked secrets exist and verify the refusal is recorded in `reports/audit.jsonl` and MCP `/audit`.
