@@ -12,7 +12,7 @@ public-cloud IaC providers are required.
 flowchart TD
     User["Platform / App Engineer (Web UI :4011 or CLI)"] --> OC["OpenCode 2.0.0 Container (Alpine + PTY Shim)"]
     OC --> GW["LiteLLM Gateway Container (:4000)"]
-    GW --> Ollama["Host Ollama (:11434) - qwen2.5-coder:7b / qwen3:4b (16k ctx, q8_0 KV)"]
+    GW --> Ollama["Host Ollama (:11434) - ministral-3:14b / qwen3:4b (16k ctx, q8_0 KV)"]
     GW -.->|"Optional 1-Env-Var Switch"| Enterprise["On-Prem vLLM / Private Cloud GPU"]
 
     subgraph ControlPlane ["Dual-Agent Control Plane (workspace/.opencode/agents/)"]
@@ -36,7 +36,7 @@ flowchart TD
 
 | Component | Path / Image | Port | Purpose & Design Rationale |
 | --- | --- | --- | --- |
-| **Local LLM Engine** | Host `ollama` (`qwen2.5-coder:7b` ~4.7 GB, optional `qwen3:4b` ~2.6 GB) | `11434` | Non-thinking 7B coder avoids hidden reasoning-token stalls and swap thrashing on 24 GB laptops while maintaining solid JSON tool calling at `num_ctx=16384`, `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0`. |
+| **Local LLM Engine** | Host `ollama` (`ministral-3:14b` ~9.1 GB, optional `qwen3:4b` ~2.6 GB) | `11434` | Native tool-calling 14B model fits cleanly on 24 GB laptops without swap thrashing while delivering reliable OpenAI structured `tool_calls` at `num_ctx=16384`, `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0`. |
 | **Model Gateway** | `ghcr.io/berriai/litellm:main-latest` + [litellm_config.yaml](./gateway/litellm_config.yaml) | `4000` | Exposes OpenAI-compatible aliases (`local-coder`, `local-fast`), enforces `num_ctx: 16384` and `temperature: 0.1`, and allows swapping to an enterprise `vLLM` or cloud endpoint without touching agent configs. |
 | **Agent IDE / Server** | `ghcr.io/anomalyco/opencode:2.0.0` + [Dockerfile.pty](./docker/Dockerfile.pty) + [pty-shim.c](./docker/pty-shim.c) | `4011` | Runs OpenCode web UI and headless `opencode run` CLI. Preloads `libgnuver.so` (`gnu_get_libc_version`) on Alpine/gcompat so `/api/pty` works cleanly. |
 | **Platform MCP Sidecar** | `python:3.12-alpine` + [mcp_core.py](./mcp-server/mcp_core.py) + [server.py](./mcp-server/server.py) | `8080` | Zero external Python dependencies (instant offline builds). Implements Streamable HTTP JSON-RPC 2.0 (`POST /mcp`), readiness (`GET /health`), audit inspection (`GET /audit`), Bearer token checks, sliding-window `429` rate limits, path traversal protection (`403`), and ticket persistence. |
@@ -96,5 +96,5 @@ sequenceDiagram
 ## 5. Self-Hosting: Using Option A Locally for Repo Evolution & Offline Project Management
 
 - **Single-Mac Applicability:** All Option A workflows run 100% locally on one 24 GB Mac using host `Ollama` + Docker Compose (`opencode`, `litellm`, `platform-mcp`) + `policy-check.sh` + `ansible-playbook --syntax-check`. External cluster tooling (`minikube` / `kind`) is completely optional and only needed if you choose to run live `kubectl apply` demos.
-- **Self-Hosted Local Coding:** Point OpenCode (or any OpenAI-compatible CLI/IDE client) at the repository root through `LiteLLM` (`http://localhost:4000/v1`) to author new branches (such as Option B OpenTofu or Option C Pure K8s+gVisor) without sending code to cloud APIs. On 7B laptop models (`qwen2.5-coder:7b`), scope prompts to **atomic 1–3 file tasks per agent turn**; for 20+ file cross-repo refactors, point `LiteLLM` to a 20B–32B+ coder on a shared on-prem `vLLM` GPU box.
+- **Self-Hosted Local Coding:** Point OpenCode (or any OpenAI-compatible CLI/IDE client) at the repository root through `LiteLLM` (`http://localhost:4000/v1`) to author new branches (such as Option B OpenTofu or Option C Pure K8s+gVisor) without sending code to cloud APIs. On laptop 14B models (`ministral-3:14b`), scope prompts to **atomic 1–3 file tasks per agent turn**; for 20+ file cross-repo refactors, point `LiteLLM` to a 20B–32B+ coder on a shared on-prem `vLLM` GPU box.
 - **100% Air-Gapped Project Management:** GitHub (`gh`) handles Issues, PRs, and Actions CI when connected to `github.com`. For a fully air-gapped client setup with zero internet access, attach a single local **Forgejo** (or **Gitea**) container onto `demo_net` alongside `opencode`, `litellm`, and `platform-mcp` to host local Git remotes, Kanban issue boards, PR reviews, and local CI runners inside the LAN.

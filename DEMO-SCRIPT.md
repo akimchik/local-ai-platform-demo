@@ -1,7 +1,7 @@
 # 10-Minute Live Client Demo Script (On-Premise Option A)
 
 Run through all five proof points cleanly on a single laptop using `gateway/local-coder`
-(`qwen2.5-coder:7b`) with zero cloud API keys or external servers.
+(`ministral-3:14b`) with zero cloud API keys or external servers.
 
 ## Pre-Demo Checklist (2 Minutes Before)
 ```sh
@@ -9,16 +9,17 @@ cd local-ai-platform-demo
 make reset-demo
 make demo-check
 ```
-Open `http://localhost:4011` in your browser (username `opencode`, password from `.env`),
-set **Settings -> General -> Language** to **English** (or open `http://127.0.0.1:4011` for a
-clean browser origin), and ensure **Settings -> Advanced -> Show agent** is enabled so the
-agent selector switches between `planner-reviewer` and `implementer-executor`.
+Open `http://localhost:4011` in a clean/Incognito browser window (username `opencode`, password from `.env`),
+select `/workspace` in Projects, toggle **`Ministral 3 14B (Gateway)`** ON under **Settings -> Models**
+so it appears in the model picker, ensure **Settings -> General -> Language** is **English**,
+and enable **Settings -> Advanced -> Show agent** so the agent selector switches between
+`planner-reviewer` and `implementer-executor`.
 
 ---
 
 ## Beat 1 — Air-Gapped Local Runtime Proof (1 Minute)
 - Show `docker compose ps` (`demo-platform-mcp`, `demo-litellm-gateway`, `demo-opencode`).
-- Show `.env` and `gateway/litellm_config.yaml`: zero cloud API keys configured; all inference routes to local Ollama `qwen2.5-coder:7b` (`16384` context).
+- Show `.env` and `gateway/litellm_config.yaml`: zero cloud API keys configured; all inference routes to local Ollama `ministral-3:14b` (`16384` context).
 - Explain the 1-env-var switch in `gateway/litellm_config.yaml` to target an internal `vLLM` GPU cluster in production.
 
 ---

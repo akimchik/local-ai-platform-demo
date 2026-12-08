@@ -16,6 +16,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 - Migrated all infrastructure golden paths, examples, intakes, eval cases, skills, MCP schemas, and tests from legacy Azure/Bicep placeholders to 100% on-premise **Option A** (hardened Ansible host automation + Kubernetes multi-tenant isolation + Kubernetes application workloads).
 - Added native `ansible-playbook --syntax-check` verification inside `workspace/scripts/policy-check.sh`, `scripts/verify.sh`, and `.github/workflows/ci.yml` (`ansible-core`).
 - Documented single-Mac self-hosting and optional local Forgejo project management in `ARCHITECTURE.md` and updated `ROADMAP.md` with comparison and cloud-agent-replacement phases.
+- Switched default primary local model (`local-coder` and direct Ollama fallback) from `qwen2.5-coder:7b` to `ministral-3:14b` for reliable native structured `tool_calls` execution with OpenCode 2.0.0 and Platform MCP, and added live `/api/provider`, `/api/model`, and `/api/mcp` assertions to `scripts/smoke-test.sh`.
 
 ## [0.1.0] - 2026-12-07
 

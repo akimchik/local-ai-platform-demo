@@ -184,6 +184,23 @@ for cmd in policy-check demo-status run-eval; do
 done
 echo "[OK]   OpenCode discovered all 3 custom commands"
 
+oc_providers=$(curl --noproxy 127.0.0.1,localhost -sf -u "opencode:${PW}" "http://127.0.0.1:${OPENCODE_PORT}/api/provider")
+for prov in gateway ollama-direct; do
+  printf '%s' "$oc_providers" | grep -q "\"${prov}\"" || { echo "[FAIL] OpenCode missing provider '$prov': $oc_providers" >&2; dump_diagnostics; exit 1; }
+done
+echo "[OK]   OpenCode registered providers: gateway, ollama-direct"
+
+oc_models=$(curl --noproxy 127.0.0.1,localhost -sf -u "opencode:${PW}" "http://127.0.0.1:${OPENCODE_PORT}/api/model")
+for tok in local-coder "Ministral 3 14B (Gateway)"; do
+  printf '%s' "$oc_models" | grep -qF "$tok" || { echo "[FAIL] OpenCode missing model '$tok': $oc_models" >&2; dump_diagnostics; exit 1; }
+done
+echo "[OK]   OpenCode registered primary model: local-coder (Ministral 3 14B (Gateway))"
+
+oc_mcp=$(curl --noproxy 127.0.0.1,localhost -sf -u "opencode:${PW}" "http://127.0.0.1:${OPENCODE_PORT}/api/mcp")
+printf '%s' "$oc_mcp" | grep -q '"platform"' || { echo "[FAIL] OpenCode missing platform MCP server: $oc_mcp" >&2; dump_diagnostics; exit 1; }
+printf '%s' "$oc_mcp" | grep -q '"connected"' || { echo "[FAIL] OpenCode platform MCP server not connected: $oc_mcp" >&2; dump_diagnostics; exit 1; }
+echo "[OK]   OpenCode connected to platform MCP server"
+
 if docker compose logs opencode 2>&1 | grep -qi "gnu_get_libc_version"; then
   echo "[FAIL] PTY glibc shim error detected in OpenCode logs" >&2
   dump_diagnostics

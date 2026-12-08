@@ -32,7 +32,7 @@
       },
       "models": {
         "local-coder": {
-          "name": "Qwen 2.5 Coder 7B (Gateway)",
+          "name": "Ministral 3 14B (Gateway)",
           "tools": true,
           "limit": {
             "context": 16384,
@@ -57,8 +57,8 @@
         "apiKey": "ollama"
       },
       "models": {
-        "qwen2.5-coder:7b": {
-          "name": "Qwen 2.5 Coder 7B (Direct)",
+        "ministral-3:14b": {
+          "name": "Ministral 3 14B (Direct)",
           "tools": true,
           "limit": {
             "context": 16384,

@@ -113,6 +113,14 @@ class TestRepositoryContracts(unittest.TestCase):
             self.assertIn(provider_id, cfg["provider"])
             self.assertTrue(cfg["provider"][provider_id]["options"]["apiKey"])
 
+        self.assertEqual(
+            cfg["provider"]["gateway"]["models"]["local-coder"]["name"],
+            "Ministral 3 14B (Gateway)",
+        )
+        self.assertIn("ministral-3:14b", cfg["provider"]["ollama-direct"]["models"])
+        litellm_cfg = (REPO_ROOT / "gateway" / "litellm_config.yaml").read_text(encoding="utf-8")
+        self.assertIn("ollama_chat/ministral-3:14b", litellm_cfg)
+
         agents_dir = REPO_ROOT / "workspace" / ".opencode" / "agents"
         for agent_name in ("planner-reviewer.md", "implementer-executor.md"):
             fm, _ = _parse_frontmatter_and_body(agents_dir / agent_name)
