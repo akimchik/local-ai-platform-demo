@@ -17,7 +17,7 @@ services:
       - "${MCP_PORT:-8080}:8080"
     volumes:
       - ./workspace:/workspace:ro
-      - ./mcp-server/state/runtime:/app/state/runtime
+      - mcp_runtime:/app/state/runtime
     healthcheck:
       test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')\""]
       interval: 10s
@@ -82,3 +82,6 @@ networks:
   demo_net:
     name: local_ai_platform_demo_net
     driver: bridge
+
+volumes:
+  mcp_runtime:

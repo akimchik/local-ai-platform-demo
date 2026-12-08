@@ -42,7 +42,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
   echo "[DRY-RUN] Would restore workspace/workflow.md from workspace/eval/.workflow-baseline"
   echo "[DRY-RUN] Would clean workspace/infra/generated/*.yml workspace/infra/generated/*.yaml workspace/apps/generated/*.yaml workspace/apps/generated/*.yml"
   echo "[DRY-RUN] Would clean workspace/reports/*.md workspace/reports/*.csv workspace/reports/*.jsonl workspace/reports/eval-raw/"
-  echo "[DRY-RUN] Would clean mcp-server/state/runtime/*"
+  echo "[DRY-RUN] Would clear Platform MCP runtime volume/state"
   exit 0
 fi
 
@@ -52,6 +52,13 @@ rm -f workspace/apps/generated/*.yaml workspace/apps/generated/*.yml
 rm -f workspace/reports/*.md workspace/reports/*.csv workspace/reports/*.jsonl
 rm -rf workspace/reports/eval-raw
 rm -rf mcp-server/state/runtime
-mkdir -p mcp-server/state/runtime workspace/infra/generated workspace/apps/generated workspace/reports
+if command -v docker >/dev/null 2>&1; then
+  if [ -n "$(docker compose ps -q platform-mcp 2>/dev/null || true)" ]; then
+    docker compose exec -T platform-mcp sh -c 'rm -f /app/state/runtime/*' >/dev/null 2>&1 || true
+  else
+    docker volume rm -f local-ai-platform-demo_mcp_runtime >/dev/null 2>&1 || true
+  fi
+fi
+mkdir -p workspace/infra/generated workspace/apps/generated workspace/reports
 
 echo "[OK] Demo workspace reset to clean baseline."

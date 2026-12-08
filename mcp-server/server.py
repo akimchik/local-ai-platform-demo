@@ -2,7 +2,9 @@
 """HTTP server entrypoint for the local Platform MCP sidecar."""
 from __future__ import annotations
 
+import json
 import os
+import traceback
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -28,14 +30,21 @@ def create_service_from_env() -> PlatformMCPService:
 def make_handler(service: PlatformMCPService) -> type[BaseHTTPRequestHandler]:
     class MCPHandler(BaseHTTPRequestHandler):
         def _dispatch(self, method: str) -> None:
-            length = int(self.headers.get("Content-Length", "0") or "0")
-            body = self.rfile.read(length) if length > 0 else b""
-            status, resp_headers, resp_body = service.handle_http_request(
-                method=method,
-                path=self.path,
-                headers=dict(self.headers.items()),
-                body=body,
-            )
+            try:
+                length = int(self.headers.get("Content-Length", "0") or "0")
+                body = self.rfile.read(length) if length > 0 else b""
+                status, resp_headers, resp_body = service.handle_http_request(
+                    method=method,
+                    path=self.path,
+                    headers=dict(self.headers.items()),
+                    body=body,
+                )
+            except Exception as exc:  # pragma: no cover - defensive HTTP boundary
+                traceback.print_exc()
+                status = 500
+                resp_headers = {"Content-Type": "application/json; charset=utf-8"}
+                resp_body = json.dumps({"error": f"internal server error: {exc}"}).encode("utf-8")
+
             self.send_response(status)
             for key, val in resp_headers.items():
                 self.send_header(key, val)

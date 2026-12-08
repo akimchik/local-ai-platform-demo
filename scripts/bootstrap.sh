@@ -43,9 +43,9 @@ else
 fi
 
 if [ "$DRY_RUN" -eq 1 ]; then
-  echo "[DRY-RUN] Would ensure runtime dirs: data/opencode mcp-server/state/runtime workspace/infra/generated workspace/apps/generated workspace/reports"
+  echo "[DRY-RUN] Would ensure runtime dirs: data/opencode workspace/infra/generated workspace/apps/generated workspace/reports"
 else
-  mkdir -p data/opencode mcp-server/state/runtime \
+  mkdir -p data/opencode \
     workspace/infra/generated workspace/apps/generated workspace/reports
   echo "[OK] Runtime directories ready"
 fi

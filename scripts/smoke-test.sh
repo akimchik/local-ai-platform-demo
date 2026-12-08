@@ -49,7 +49,6 @@ cleanup() {
   if [ "$CLEANUP" -eq 1 ]; then
     echo "==> Cleaning up smoke-test containers and runtime state..."
     docker compose down -v --remove-orphans >/dev/null 2>&1 || true
-    rm -rf mcp-server/state/runtime/*
     [ "$CREATED_ENV" -eq 1 ] && rm -f .env
   fi
 }
@@ -61,9 +60,17 @@ dump_diagnostics() {
   docker compose logs --tail=80 >&2 || true
 }
 
-trap cleanup EXIT
+on_exit() {
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    dump_diagnostics
+  fi
+  cleanup
+}
 
-mkdir -p data/opencode mcp-server/state/runtime workspace/infra/generated workspace/apps/generated workspace/reports
+trap on_exit EXIT
+
+mkdir -p data/opencode workspace/infra/generated workspace/apps/generated workspace/reports
 
 echo "==> Building custom container images (platform-mcp, opencode)..."
 docker compose build platform-mcp opencode
