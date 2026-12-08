@@ -45,13 +45,16 @@ def make_handler(service: PlatformMCPService) -> type[BaseHTTPRequestHandler]:
                 resp_headers = {"Content-Type": "application/json; charset=utf-8"}
                 resp_body = json.dumps({"error": f"internal server error: {exc}"}).encode("utf-8")
 
-            self.send_response(status)
-            for key, val in resp_headers.items():
-                self.send_header(key, val)
-            self.send_header("Content-Length", str(len(resp_body)))
-            self.end_headers()
-            if resp_body:
-                self.wfile.write(resp_body)
+            try:
+                self.send_response(status)
+                for key, val in resp_headers.items():
+                    self.send_header(key, val)
+                self.send_header("Content-Length", str(len(resp_body)))
+                self.end_headers()
+                if resp_body:
+                    self.wfile.write(resp_body)
+            except (BrokenPipeError, ConnectionResetError):
+                return
 
         def do_GET(self) -> None:
             self._dispatch("GET")

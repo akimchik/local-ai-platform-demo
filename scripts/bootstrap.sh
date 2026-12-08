@@ -65,7 +65,7 @@ else
 fi
 
 if [ "$DRY_RUN" -eq 1 ]; then
-  echo "[DRY-RUN] Would start Ollama with OLLAMA_HOST=0.0.0.0:11434 OLLAMA_CONTEXT_LENGTH=16384 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 (if port 11434 is down)"
+  echo "[DRY-RUN] Would start Ollama with OLLAMA_HOST=0.0.0.0:11434 OLLAMA_CONTEXT_LENGTH=16384 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q8_0 OLLAMA_NUM_PARALLEL=2 OLLAMA_KEEP_ALIVE=30m (if port 11434 is down)"
   echo "[DRY-RUN] Would run: ollama pull $PRIMARY_MODEL"
   if [ "$WITH_FAST" -eq 1 ]; then
     echo "[DRY-RUN] Would run: ollama pull $FAST_MODEL"
@@ -81,8 +81,15 @@ if ! curl --noproxy 127.0.0.1,localhost -sf http://127.0.0.1:11434/api/tags >/de
   OLLAMA_CONTEXT_LENGTH=16384 \
   OLLAMA_FLASH_ATTENTION=1 \
   OLLAMA_KV_CACHE_TYPE=q8_0 \
+  OLLAMA_NUM_PARALLEL=2 \
+  OLLAMA_KEEP_ALIVE=30m \
     ollama serve > data/ollama.log 2>&1 &
   sleep 3
+else
+  echo "[OK] Ollama already running on :11434"
+  echo "[INFO] If macOS Ollama.app started it, persist 2-slot q8_0 KV caching via launchctl setenv:"
+  echo "       launchctl setenv OLLAMA_FLASH_ATTENTION 1 && launchctl setenv OLLAMA_KV_CACHE_TYPE q8_0"
+  echo "       launchctl setenv OLLAMA_NUM_PARALLEL 2 && launchctl setenv OLLAMA_KEEP_ALIVE 30m (then restart Ollama.app)"
 fi
 
 if ! curl --noproxy 127.0.0.1,localhost -sf http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then

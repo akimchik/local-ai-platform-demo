@@ -12,8 +12,8 @@ make demo-check
 Open `http://localhost:4011` in a clean/Incognito browser window (username `opencode`, password from `.env`),
 select `/workspace` in Projects, toggle **`Qwen 3 Coder 30B MoE (Gateway)`** (or **`Llama 3.1 8B Fast (Gateway)`**) ON under **Settings -> Models**
 so it appears in the model picker, ensure **Settings -> General -> Language** is **English**,
-and enable **Settings -> Advanced -> Show agent** so the agent selector switches between
-`planner-reviewer` and `implementer-executor`.
+and enable **Settings -> Advanced -> Show agent** so you can switch between the default
+`planner-reviewer` and `implementer-executor` (avoid switching between 30B and 8B models mid-session so the 20 GB VRAM KV cache stays warm).
 
 ---
 

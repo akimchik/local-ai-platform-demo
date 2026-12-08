@@ -105,6 +105,11 @@ class TestRepositoryContracts(unittest.TestCase):
 
     def test_opencode_v2_config_and_agent_permissions(self) -> None:
         cfg = json.loads((REPO_ROOT / "workspace" / "opencode.json").read_text(encoding="utf-8"))
+        self.assertEqual(cfg.get("default_agent"), "planner-reviewer")
+        coder_ctx = cfg["provider"]["gateway"]["models"]["local-coder"]["limit"]["context"]
+        self.assertLessEqual(cfg["compaction"]["buffer"], coder_ctx // 4)
+        self.assertLessEqual(cfg["tool_output"]["max_bytes"], 16384)
+        self.assertLessEqual(cfg["tool_output"]["max_lines"], 500)
         self.assertIn("mcp", cfg)
         self.assertIn("servers", cfg["mcp"])
         self.assertIn("platform", cfg["mcp"]["servers"])
@@ -127,10 +132,18 @@ class TestRepositoryContracts(unittest.TestCase):
         litellm_cfg = (REPO_ROOT / "gateway" / "litellm_config.yaml").read_text(encoding="utf-8")
         self.assertIn("ollama_chat/qwen3-coder:30b", litellm_cfg)
         self.assertIn("ollama_chat/llama3.1:latest", litellm_cfg)
+        self.assertIn("keep_alive:", litellm_cfg)
+
+        bootstrap_sh = (REPO_ROOT / "scripts" / "bootstrap.sh").read_text(encoding="utf-8")
+        self.assertIn("OLLAMA_NUM_PARALLEL=2", bootstrap_sh)
+
+        agents_md = (REPO_ROOT / "workspace" / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertNotIn("7B", agents_md)
 
         agents_dir = REPO_ROOT / "workspace" / ".opencode" / "agents"
         for agent_name in ("planner-reviewer.md", "implementer-executor.md"):
-            fm, _ = _parse_frontmatter_and_body(agents_dir / agent_name)
+            fm, body = _parse_frontmatter_and_body(agents_dir / agent_name)
+            self.assertNotIn("7B", body)
             self.assertIn("permissions:\n  - action:", fm)
             self.assertIn('- action: edit\n    resource: "*"\n    effect: deny', fm)
             self.assertIn('- action: shell\n    resource: "*"\n    effect: deny', fm)
