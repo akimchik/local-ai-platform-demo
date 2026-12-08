@@ -17,11 +17,11 @@ public-cloud APIs or external IaC services.
 ```sh
 cd local-ai-platform-demo
 make help        # Lists all documented targets
-make bootstrap   # Creates .env, starts Ollama (16k ctx, Flash Attn), pulls qwen3-coder:30b & installs hooks
+make bootstrap   # Creates .env, starts Ollama (16k ctx, Flash Attn, -np 2), pulls qwen3-coder:30b & installs hooks
 make up          # Builds & starts OpenCode (:4011), LiteLLM (:4000), Platform MCP (:8080) & waits for readiness
 ```
 
-Open `http://localhost:4011` in your browser (use a fresh/Incognito window only if an older session cached port 4011) with username `opencode` and the password from `.env`, select `/workspace`, toggle **`Qwen 3 Coder 30B MoE (Gateway)`** (or **`Llama 3.1 8B Fast (Gateway)`** on 16–24 GB hosts) ON under **Settings -> Models**, enable **Settings -> Advanced -> Show agent**, and follow [DEMO-SCRIPT.md](./DEMO-SCRIPT.md).
+Open `http://localhost:4011` in your browser (use a fresh/Incognito window only if an older session cached port 4011) with username `opencode` and the password from `.env`, select `/workspace` (defaults to `default_agent: planner-reviewer`), toggle **`Qwen 3 Coder 30B MoE (Gateway)`** (or **`Llama 3.1 8B Fast (Gateway)`** on 16–24 GB hosts) ON under **Settings -> Models**, enable **Settings -> Advanced -> Show agent**, and follow [DEMO-SCRIPT.md](./DEMO-SCRIPT.md).
 
 ---
 
@@ -52,7 +52,7 @@ flowchart TB
     end
 
     subgraph Host["Host Machine (Apple Silicon / Metal GPU)"]
-        Ollama["Host Ollama (:11434)\nqwen3-coder:30b (30B-A3B MoE, 3.3B active)\nllama3.1:latest (8B, 4.9 GB fallback)\nnum_ctx: 16384 | Flash Attn | q8_0 KV"]
+        Ollama["Host Ollama (:11434)\nqwen3-coder:30b (30B-A3B MoE, 3.3B active)\nllama3.1:latest (8B, 4.9 GB fallback)\nnum_ctx: 16384 | Flash Attn | q8_0 KV | -np 2"]
     end
 
     Client -->|"Basic Auth (:4011)"| OC
@@ -76,8 +76,8 @@ flowchart TB
 
 | Layer | Service / Host | Port | Config Source | Auth / Guardrail |
 | :--- | :--- | :---: | :--- | :--- |
-| **Agent IDE / Control Plane** | `demo-opencode` | `4011` | [opencode.json](./workspace/opencode.json), [docker-compose.yml](./docker-compose.yml) | Basic auth (`opencode`) + V2 YAML-list `permissions:` |
-| **Model Gateway** | `demo-litellm-gateway` | `4000` | [litellm_config.yaml](./gateway/litellm_config.yaml) | `LITELLM_MASTER_KEY`, enforces `num_ctx: 16384`, `temperature: 0.1` |
+| **Agent IDE / Control Plane** | `demo-opencode` | `4011` | [opencode.json](./workspace/opencode.json), [docker-compose.yml](./docker-compose.yml) | Basic auth (`opencode`), `default_agent: planner-reviewer`, `compaction.buffer: 2048` + V2 `permissions:` |
+| **Model Gateway** | `demo-litellm-gateway` | `4000` | [litellm_config.yaml](./gateway/litellm_config.yaml) | `LITELLM_MASTER_KEY`, enforces `num_ctx: 16384`, `keep_alive: 30m`, `request_timeout: 300`, `temperature: 0.1` |
 | **Local Inference** | Host `ollama` | `11434` | [.env.example](./.env.example), [bootstrap.sh](./scripts/bootstrap.sh) | Local loopback / `host-gateway` only |
 | **Platform Tool Sidecar** | `demo-platform-mcp` | `8080` | [mcp_core.py](./mcp-server/mcp_core.py), [server.py](./mcp-server/server.py) | `PLATFORM_MCP_TOKEN`, `403` traversal guard, `429` rate limit, `calls.jsonl` audit |
 

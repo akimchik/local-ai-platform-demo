@@ -11,6 +11,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "mcp-server"))
 
 from mcp_core import PlatformMCPService  # noqa: E402
+from server import make_handler  # noqa: E402
 
 
 class TestPlatformMCPServer(unittest.TestCase):
@@ -282,6 +283,23 @@ class TestPlatformMCPServer(unittest.TestCase):
         res_429 = json.loads(raw)["result"]
         self.assertTrue(res_429["isError"])
         self.assertEqual(json.loads(res_429["content"][0]["text"])["status"], 429)
+
+    def test_http_handler_swallows_client_disconnect_errors(self) -> None:
+        handler_cls = make_handler(self.service)
+        handler = handler_cls.__new__(handler_cls)
+
+        class _BrokenWriter:
+            def write(self, _data: bytes) -> int:
+                raise ConnectionResetError("client closed connection")
+
+        handler.headers = {"Content-Length": "0"}
+        handler.path = "/health"
+        handler.wfile = _BrokenWriter()  # type: ignore[assignment]
+        handler.send_response = lambda _code: None  # type: ignore[method-assign]
+        handler.send_header = lambda _k, _v: None  # type: ignore[method-assign]
+        handler.end_headers = lambda: None  # type: ignore[method-assign]
+
+        handler._dispatch("GET")
 
 
 if __name__ == "__main__":

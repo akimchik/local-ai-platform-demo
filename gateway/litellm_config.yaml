@@ -6,6 +6,7 @@ model_list:
       api_base: os.environ/OLLAMA_API_BASE
       temperature: 0.1
       extra_body:
+        keep_alive: "30m"
         options:
           num_ctx: 16384
 
@@ -16,6 +17,7 @@ model_list:
       api_base: os.environ/OLLAMA_API_BASE
       temperature: 0.1
       extra_body:
+        keep_alive: "30m"
         options:
           num_ctx: 16384
 
@@ -35,7 +37,7 @@ model_list:
 
 litellm_settings:
   drop_params: true
-  request_timeout: 120
+  request_timeout: 300
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
