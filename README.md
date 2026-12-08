@@ -19,7 +19,53 @@ make bootstrap   # Creates .env, starts Ollama (16k ctx, Flash Attn), pulls qwen
 make up          # Builds & starts OpenCode (:4011), LiteLLM (:4000), Platform MCP (:8080)
 ```
 
-Open `http://localhost:4011` in a clean/Incognito browser window (`opencode` / password in `.env`), select `/workspace`, toggle **`Qwen 3 Coder 30B MoE (Gateway)`** (or **`Llama 3.1 8B Fast (Gateway)`** on 16–24 GB hosts) ON under **Settings -> Models**, enable **Settings -> Advanced -> Show agent**, and follow [DEMO-SCRIPT.md](./DEMO-SCRIPT.md).
+Open `http://localhost:4011` in your browser (use a fresh/Incognito window only if an older session cached port 4011) (`opencode` / password in `.env`), select `/workspace`, toggle **`Qwen 3 Coder 30B MoE (Gateway)`** (or **`Llama 3.1 8B Fast (Gateway)`** on 16–24 GB hosts) ON under **Settings -> Models**, enable **Settings -> Advanced -> Show agent**, and follow [DEMO-SCRIPT.md](./DEMO-SCRIPT.md).
+
+---
+
+## High-Level Local Configuration Schema
+
+```text
+[Engineer Browser / CLI]  ──Basic Auth (opencode:<OPENCODE_SERVER_PASSWORD>)──►  :4011
+         │
+         ▼
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│ demo-opencode (OpenCode 2.0.0 Alpine + pty-shim)  [Docker: local_ai_platform_demo_net] │
+│  • Config:  workspace/opencode.json  +  workspace/.opencode/{agents,skills,commands} │
+│  • Agents:  planner-reviewer (read-only gatekeeper) ◄──workflow.md──► implementer-executor (effect: ask) │
+│  • SecOps:  deny-before-allow permissions (blocks *.env*, **/proc/**, env, printenv)  │
+└───────────────┬───────────────────────────────────────────┬─────────────────────┘
+                │ OpenAI API (Bearer <LITELLM_MASTER_KEY>)  │ Streamable HTTP JSON-RPC 2.0
+                │ Primary:  http://litellm:4000/v1          │ (Bearer <PLATFORM_MCP_TOKEN>)
+                │ Fallback: http://host.docker.internal:11434/v1
+                ▼                                           ▼
+┌──────────────────────────────────────┐      ┌───────────────────────────────────┐
+│ demo-litellm-gateway  [:4000]        │      │ demo-platform-mcp  [:8080]        │
+│  • Config: gateway/litellm_config.yaml      │  • Stdlib Python 3 (mcp_core.py)  │
+│  • Aliases:                          │      │  • Server key: platform           │
+│    - local-coder ─► ollama_chat/     │      │  • Tools: list_teams,             │
+│      qwen3-coder:30b (30B-A3B MoE,   │      │    list_resources, get_tags,      │
+│      3.3B active, num_ctx: 16384)    │      │    validate_golden_path,          │
+│    - local-fast  ─► ollama_chat/     │      │    trigger_pipeline_dry_run,      │
+│      llama3.1:latest (8B, 4.9 GB,    │      │    create_ticket                  │
+│      num_ctx: 16384)                 │      │  • State: catalog.json (ro) +     │
+│                                      │      │    mcp_runtime volume (calls.jsonl)│
+└───────────────┬──────────────────────┘      └───────────────────────────────────┘
+                │ HTTP (:11434 via OLLAMA_API_BASE)
+                ▼
+┌─────────────────────────────────────────────────────────────────────────────────┐
+│ Host Ollama Engine (Apple Silicon Metal GPU)  [:11434]                          │
+│  • Tuning: OLLAMA_FLASH_ATTENTION=1, OLLAMA_KV_CACHE_TYPE=q8_0, num_ctx=16384   │
+│  • 32 GB Mac: qwen3-coder:30b (~20 GB VRAM) | 16–24 GB Mac: llama3.1 (~5.5 GB)  │
+└─────────────────────────────────────────────────────────────────────────────────┘
+```
+
+| Layer | Service / Host | Port | Config Source | Auth / Guardrail |
+| --- | --- | --- | --- | --- |
+| **Agent IDE / Control Plane** | `demo-opencode` | `4011` | [opencode.json](./workspace/opencode.json), [docker-compose.yml](./docker-compose.yml) | Basic auth (`opencode`) + V2 YAML-list `permissions:` |
+| **Model Gateway** | `demo-litellm-gateway` | `4000` | [litellm_config.yaml](./gateway/litellm_config.yaml) | `LITELLM_MASTER_KEY`, enforces `num_ctx: 16384`, `temperature: 0.1` |
+| **Local Inference** | Host `ollama` | `11434` | [.env.example](./.env.example), [bootstrap.sh](./scripts/bootstrap.sh) | Local loopback / `host-gateway` only |
+| **Platform Tool Sidecar** | `demo-platform-mcp` | `8080` | [mcp_core.py](./mcp-server/mcp_core.py), [server.py](./mcp-server/server.py) | `PLATFORM_MCP_TOKEN`, `403` traversal guard, `429` rate limit, `calls.jsonl` audit |
 
 ---
 

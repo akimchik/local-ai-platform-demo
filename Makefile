@@ -5,7 +5,7 @@ help: ## Show available Make targets
 	@printf "Usage: make <target>\n\n"
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z0-9_-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
-bootstrap: ## Initialize .env, start Ollama (16k ctx), and pull primary 7B model
+bootstrap: ## Initialize .env, start Ollama (16k ctx), and pull primary local model
 	sh scripts/bootstrap.sh
 
 up: ## Build and start Platform MCP, LiteLLM gateway, and OpenCode containers

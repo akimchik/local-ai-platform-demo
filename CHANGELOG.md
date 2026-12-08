@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 ## [Unreleased]
 
 ### Added
+- High-level local configuration schema (topology diagram + layer/port/auth table) in `README.md` backed by a dynamic schema-to-config contract test in `tests/test_repo_contracts.py`.
 - Self-documenting `make` / `make help` default target (`Makefile`) listing every operational, verification, and lifecycle command.
 - Live Docker Compose runtime smoke-test script (`scripts/smoke-test.sh` / `make smoke-test`) verifying real container builds and live Platform MCP, LiteLLM, and OpenCode 2.0.0 agent/skill/command endpoints.
 - GitHub Actions `runtime-smoke-test` (`ubuntu-latest`) and `macos-verify` (`macos-latest`) CI jobs gating PR merges.

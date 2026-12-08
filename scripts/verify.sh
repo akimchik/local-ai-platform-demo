@@ -19,6 +19,7 @@ if command -v ansible-playbook >/dev/null 2>&1; then
   ANSIBLE_CONFIG=workspace/infra/ansible.cfg \
   ANSIBLE_HOME=/tmp/ansible-home \
   ANSIBLE_LOCAL_TEMP=/tmp/ansible-local \
+  PYTHONWARNINGS="ignore:DSA is deprecated" \
     ansible-playbook -i workspace/infra/inventory/hosts.yml --syntax-check \
     workspace/infra/examples/host-baseline-compliant.ansible.yml
   echo "  [OK] ansible-playbook --syntax-check host-baseline-compliant.ansible.yml"

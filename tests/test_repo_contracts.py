@@ -189,6 +189,50 @@ class TestRepositoryContracts(unittest.TestCase):
             f"README.md mismatch.\nMissing from README: {sorted(tracked_or_new - listed_paths)}\nExtra in README: {sorted(listed_paths - tracked_or_new)}",
         )
 
+    def test_readme_documents_local_architecture_schema_and_runtime_ports(self) -> None:
+        readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+        schema_heading = "## High-Level Local Configuration Schema"
+        repo_heading = "## Repository Structure"
+        self.assertIn(schema_heading, readme)
+        self.assertIn(repo_heading, readme)
+        self.assertLess(readme.index(schema_heading), readme.index(repo_heading))
+
+        schema_section = readme.split(schema_heading, 1)[1].split(repo_heading, 1)[0]
+
+        compose_text = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+        container_names = re.findall(r"^\s*container_name:\s*([^\s#]+)", compose_text, re.MULTILINE)
+        self.assertEqual(
+            set(container_names),
+            {"demo-platform-mcp", "demo-litellm-gateway", "demo-opencode"},
+        )
+        host_ports = re.findall(r":(\d+)\"", compose_text) + re.findall(r"host\.docker\.internal:(\d+)", compose_text)
+        for token in [*container_names, *sorted(set(host_ports))]:
+            self.assertIn(token, schema_section, f"README schema missing runtime token: {token}")
+
+        litellm_lines = [
+            line for line in (REPO_ROOT / "gateway" / "litellm_config.yaml").read_text(encoding="utf-8").splitlines()
+            if not line.lstrip().startswith("#")
+        ]
+        litellm_active = "\n".join(litellm_lines)
+        model_aliases = re.findall(r"^\s*-\s*model_name:\s*([^\s#]+)", litellm_active, re.MULTILINE)
+        ollama_models = re.findall(r"^\s*model:\s*ollama_chat/([^\s#]+)", litellm_active, re.MULTILINE)
+        self.assertTrue(model_aliases)
+        self.assertTrue(ollama_models)
+        for token in [*model_aliases, *ollama_models]:
+            self.assertIn(token, schema_section, f"README schema missing LiteLLM model token: {token}")
+
+        cfg = json.loads((REPO_ROOT / "workspace" / "opencode.json").read_text(encoding="utf-8"))
+        for mcp_name in cfg["mcp"]["servers"]:
+            self.assertIn(mcp_name, schema_section, f"README schema missing MCP server: {mcp_name}")
+
+        agent_names = [p.stem for p in sorted((REPO_ROOT / "workspace" / ".opencode" / "agents").glob("*.md"))]
+        self.assertEqual(agent_names, ["implementer-executor", "planner-reviewer"])
+        for agent_name in agent_names:
+            self.assertIn(agent_name, schema_section, f"README schema missing agent: {agent_name}")
+
+        makefile_text = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
+        self.assertNotIn("7B model", makefile_text)
+
 
 if __name__ == "__main__":
     unittest.main()
