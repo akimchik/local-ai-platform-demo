@@ -78,6 +78,30 @@ class TestRepositoryContracts(unittest.TestCase):
             self.assertNotIn("bicep", text, f"Obsolete 'bicep' reference found in {rel}")
             self.assertNotIn("microsoft.storage", text, f"Obsolete Azure resource found in {rel}")
 
+    def test_zero_dutch_leftovers(self) -> None:
+        tracked = subprocess.check_output(
+            ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+            cwd=str(REPO_ROOT),
+            text=True,
+        ).splitlines()
+        forbidden = (
+            "besluit",
+            "goedkeuren",
+            "afkeuren",
+            "vraag-info",
+            "geblokkeerd",
+            "geen-besluit",
+            "n.v.t.",
+            "oefening",
+        )
+        skip_historical = {"CHANGELOG.md", "tests/test_repo_contracts.py"}
+        for rel in tracked:
+            if rel in skip_historical:
+                continue
+            text = (REPO_ROOT / rel).read_text(encoding="utf-8", errors="ignore").lower()
+            for token in forbidden:
+                self.assertNotIn(token, text, f"Legacy Dutch token '{token}' found in {rel}")
+
     def test_opencode_v2_config_and_agent_permissions(self) -> None:
         cfg = json.loads((REPO_ROOT / "workspace" / "opencode.json").read_text(encoding="utf-8"))
         self.assertIn("mcp", cfg)
@@ -129,7 +153,7 @@ class TestRepositoryContracts(unittest.TestCase):
         for row in rows:
             case_file = REPO_ROOT / "workspace" / "eval" / "cases" / f"{row['case']}.md"
             self.assertTrue(case_file.is_file(), f"Missing eval case file: {case_file}")
-            self.assertIn(row["expected"], {"goedkeuren", "afkeuren", "vraag-info", "geblokkeerd"})
+            self.assertIn(row["expected"], {"approve", "reject", "needs-info", "blocked"})
 
     def test_readme_repository_structure_matches_git_files_1_to_1(self) -> None:
         readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")

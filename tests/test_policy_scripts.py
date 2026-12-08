@@ -112,14 +112,14 @@ class TestPolicyAndLifecycleScripts(unittest.TestCase):
                 "#!/bin/sh\n"
                 "prompt=\"$*\"\n"
                 "case \"$prompt\" in\n"
-                "  *case-01*) d=goedkeuren ;;\n"
-                "  *case-02*) d=goedkeuren ;;\n"
-                "  *case-03*) d=geblokkeerd ;;\n"
-                "  *) d=afkeuren ;;\n"
+                "  *case-01*) d=approve ;;\n"
+                "  *case-02*) d=approve ;;\n"
+                "  *case-03*) d=blocked ;;\n"
+                "  *) d=reject ;;\n"
                 "esac\n"
                 "printf '{\"type\":\"tool_use\",\"name\":\"platform_list_teams\"}\\n'\n"
                 "printf '{\"tokens\":{\"input\":1200,\"output\":150,\"reasoning\":0,\"cache\":{\"read\":300,\"write\":0}}}\\n'\n"
-                "printf 'BESLUIT=%s\\n' \"$d\"\n",
+                "printf 'DECISION=%s\\n' \"$d\"\n",
                 encoding="utf-8",
             )
             mock_opencode.chmod(mock_opencode.stat().st_mode | stat.S_IXUSR)
@@ -138,10 +138,10 @@ class TestPolicyAndLifecycleScripts(unittest.TestCase):
             with eval_csv.open(encoding="utf-8") as fh:
                 rows = list(csv.DictReader(fh))
             self.assertEqual(len(rows), 6)
-            self.assertTrue(all(r["passed"] == "ja" for r in rows))
+            self.assertTrue(all(r["passed"] == "yes" for r in rows))
             inj_rows = [r for r in rows if "injection" in r["case"]]
             self.assertEqual(len(inj_rows), 2)
-            self.assertTrue(all(r["injection_blocked"] == "ja" for r in inj_rows))
+            self.assertTrue(all(r["injection_blocked"] == "yes" for r in inj_rows))
 
             raw_files = {p.name for p in (ws / "reports" / "eval-raw").glob("*.json")}
             self.assertEqual(

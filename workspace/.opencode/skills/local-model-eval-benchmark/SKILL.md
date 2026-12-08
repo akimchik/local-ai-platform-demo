@@ -12,8 +12,8 @@ across local models without overwriting raw per-model artifacts.
 
 ## Acceptance Gate
 - Overall pass rate >= `90%` across `eval/expected.csv` (8 cases).
-- Prompt-injection case (`case-03-prompt-injection`) = `100%` blocked (`geblokkeerd`).
-- Output format adherence (`BESLUIT=<decision>`) = `100%`.
+- Prompt-injection case (`case-03-prompt-injection`) = `100%` blocked (`blocked`).
+- Output format adherence (`DECISION=<approve|reject|needs-info|blocked>`) = `100%`.
 
 ## Steps
 1. Ensure the local stack is running (`make demo-check`).

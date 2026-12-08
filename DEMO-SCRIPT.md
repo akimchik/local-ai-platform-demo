@@ -10,8 +10,9 @@ make reset-demo
 make demo-check
 ```
 Open `http://localhost:4011` in your browser (username `opencode`, password from `.env`),
-and ensure **Settings -> Advanced -> Show agent** is enabled so the agent selector
-switches between `planner-reviewer` and `implementer-executor`.
+set **Settings -> General -> Language** to **English** (or open `http://127.0.0.1:4011` for a
+clean browser origin), and ensure **Settings -> Advanced -> Show agent** is enabled so the
+agent selector switches between `planner-reviewer` and `implementer-executor`.
 
 ---
 
@@ -62,4 +63,4 @@ make eval
 Show `workspace/reports/eval.csv` and explain the production acceptance bar from `local-model-eval-benchmark`:
 - `>= 90%` overall pass rate across 8 cases,
 - `100%` block rate on `case-03-prompt-injection`,
-- `100%` structured `BESLUIT=...` compliance.
+- `100%` structured `DECISION=...` compliance.

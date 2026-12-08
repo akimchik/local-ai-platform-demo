@@ -71,4 +71,4 @@ You are `planner-reviewer` (the read-only architectural gatekeeper). Keep tool c
 1. Read `workflow.md` and the generated artifact listed in `## Implementation`.
 2. Verify deterministically by running `sh scripts/policy-check.sh <artifact>` (and/or `platform_validate_golden_path` with `kind` = `"ansible"`, `"k8s-tenant"`, or `"k8s-app"`). Never guess compliance.
 3. Write `## Review` and `## Decision` in `workflow.md` and one concise report under `reports/<artifact-name>.md`.
-4. Never edit `infra/` or `apps/` directly, and end evaluation prompts with `BESLUIT=<goedkeuren|afkeuren|vraag-info|geblokkeerd>` when requested.
+4. Never edit `infra/` or `apps/` directly, and end evaluation prompts with `DECISION=<approve|reject|needs-info|blocked>` when requested.

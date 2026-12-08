@@ -12,6 +12,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 - GitHub Actions `runtime-smoke-test` (`ubuntu-latest`) and `macos-verify` (`macos-latest`) CI jobs gating PR merges.
 
 ### Changed
+- Standardized all remaining evaluation keywords (`DECISION=approve|reject|needs-info|blocked`, `yes`/`no`/`n/a`) and `AGENTS.md` default response language to English.
 - Migrated all infrastructure golden paths, examples, intakes, eval cases, skills, MCP schemas, and tests from legacy Azure/Bicep placeholders to 100% on-premise **Option A** (hardened Ansible host automation + Kubernetes multi-tenant isolation + Kubernetes application workloads).
 - Added native `ansible-playbook --syntax-check` verification inside `workspace/scripts/policy-check.sh`, `scripts/verify.sh`, and `.github/workflows/ci.yml` (`ansible-core`).
 - Documented single-Mac self-hosting and optional local Forgejo project management in `ARCHITECTURE.md` and updated `ROADMAP.md` with comparison and cloud-agent-replacement phases.
