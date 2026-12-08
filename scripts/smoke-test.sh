@@ -88,12 +88,13 @@ wait_http() {
   i=0
   while [ "$i" -lt "$attempts" ]; do
     if [ -n "$auth_header" ]; then
-      code=$(curl -s -o /dev/null -w "%{http_code}" -H "$auth_header" "$url" || echo "000")
+      code=$(curl --noproxy 127.0.0.1,localhost -s -o /dev/null -w "%{http_code}" -H "$auth_header" "$url" || true)
     elif [ -n "$basic_auth" ]; then
-      code=$(curl -s -o /dev/null -w "%{http_code}" -u "$basic_auth" "$url" || echo "000")
+      code=$(curl --noproxy 127.0.0.1,localhost -s -o /dev/null -w "%{http_code}" -u "$basic_auth" "$url" || true)
     else
-      code=$(curl -s -o /dev/null -w "%{http_code}" "$url" || echo "000")
+      code=$(curl --noproxy 127.0.0.1,localhost -s -o /dev/null -w "%{http_code}" "$url" || true)
     fi
+    [ -n "$code" ] || code="000"
     if [ "$code" = "$expected" ]; then
       echo "[OK]   $label -> HTTP $code"
       return 0
@@ -109,29 +110,29 @@ wait_http() {
 echo "==> 1. Verifying Platform MCP Sidecar (:${MCP_PORT})..."
 wait_http "Platform MCP /health" "http://127.0.0.1:${MCP_PORT}/health" "200"
 
-unauth_mcp=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"ping"}' "http://127.0.0.1:${MCP_PORT}/mcp")
+unauth_mcp=$(curl --noproxy 127.0.0.1,localhost -s -o /dev/null -w "%{http_code}" -X POST -H "Content-Type: application/json" -d '{"jsonrpc":"2.0","id":1,"method":"ping"}' "http://127.0.0.1:${MCP_PORT}/mcp")
 [ "$unauth_mcp" = "401" ] || { echo "[FAIL] Unauthenticated /mcp returned $unauth_mcp (expected 401)" >&2; dump_diagnostics; exit 1; }
 echo "[OK]   Unauthenticated /mcp blocked with HTTP 401"
 
-mcp_init=$(curl -sf -X POST -H "Authorization: Bearer ${MCP_TOKEN}" -H "Content-Type: application/json" \
+mcp_init=$(curl --noproxy 127.0.0.1,localhost -sf -X POST -H "Authorization: Bearer ${MCP_TOKEN}" -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-03-26"}}' \
   "http://127.0.0.1:${MCP_PORT}/mcp")
 printf '%s' "$mcp_init" | grep -q '"protocolVersion":"2025-03-26"' || { echo "[FAIL] MCP initialize unexpected: $mcp_init" >&2; dump_diagnostics; exit 1; }
 echo "[OK]   MCP initialize handshake succeeded"
 
-mcp_ansible=$(curl -sf -X POST -H "Authorization: Bearer ${MCP_TOKEN}" -H "Content-Type: application/json" \
+mcp_ansible=$(curl --noproxy 127.0.0.1,localhost -sf -X POST -H "Authorization: Bearer ${MCP_TOKEN}" -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"validate_golden_path","arguments":{"target_path":"infra/examples/host-baseline-compliant.ansible.yml","kind":"ansible"}}}' \
   "http://127.0.0.1:${MCP_PORT}/mcp")
 printf '%s' "$mcp_ansible" | grep -q '"isError":false' || { echo "[FAIL] MCP ansible validation failed: $mcp_ansible" >&2; dump_diagnostics; exit 1; }
 echo "[OK]   MCP validate_golden_path (ansible) PASS"
 
-mcp_k8s=$(curl -sf -X POST -H "Authorization: Bearer ${MCP_TOKEN}" -H "Content-Type: application/json" \
+mcp_k8s=$(curl --noproxy 127.0.0.1,localhost -sf -X POST -H "Authorization: Bearer ${MCP_TOKEN}" -H "Content-Type: application/json" \
   -d '{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"validate_golden_path","arguments":{"target_path":"apps/examples/service-compliant.yaml","kind":"k8s-app"}}}' \
   "http://127.0.0.1:${MCP_PORT}/mcp")
 printf '%s' "$mcp_k8s" | grep -q '"isError":false' || { echo "[FAIL] MCP k8s-app validation failed: $mcp_k8s" >&2; dump_diagnostics; exit 1; }
 echo "[OK]   MCP validate_golden_path (k8s-app) PASS"
 
-mcp_audit=$(curl -sf -H "Authorization: Bearer ${MCP_TOKEN}" "http://127.0.0.1:${MCP_PORT}/audit")
+mcp_audit=$(curl --noproxy 127.0.0.1,localhost -sf -H "Authorization: Bearer ${MCP_TOKEN}" "http://127.0.0.1:${MCP_PORT}/audit")
 printf '%s' "$mcp_audit" | grep -q '"validate_golden_path"' || { echo "[FAIL] MCP /audit missing entries: $mcp_audit" >&2; dump_diagnostics; exit 1; }
 if printf '%s' "$mcp_audit" | grep -qF "$MCP_TOKEN"; then
   echo "[FAIL] MCP token leaked into /audit output!" >&2
@@ -143,14 +144,14 @@ echo "[OK]   MCP /audit recorded tool calls with zero token leakage"
 echo "==> 2. Verifying LiteLLM Gateway (:${LITELLM_PORT})..."
 wait_http "LiteLLM /health/liveliness" "http://127.0.0.1:${LITELLM_PORT}/health/liveliness" "200"
 
-litellm_models=$(curl -sf -H "Authorization: Bearer ${LITELLM_KEY}" "http://127.0.0.1:${LITELLM_PORT}/v1/models")
+litellm_models=$(curl --noproxy 127.0.0.1,localhost -sf -H "Authorization: Bearer ${LITELLM_KEY}" "http://127.0.0.1:${LITELLM_PORT}/v1/models")
 for model_id in local-coder local-fast; do
   printf '%s' "$litellm_models" | grep -q "\"${model_id}\"" || { echo "[FAIL] LiteLLM missing model '$model_id': $litellm_models" >&2; dump_diagnostics; exit 1; }
 done
 echo "[OK]   LiteLLM advertises local-coder and local-fast"
 
 echo "==> 3. Verifying OpenCode 2.0.0 Server, PTY Shim, Agents, Skills & Commands (:${OPENCODE_PORT})..."
-unauth_oc=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:${OPENCODE_PORT}/api/agent")
+unauth_oc=$(curl --noproxy 127.0.0.1,localhost -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:${OPENCODE_PORT}/api/agent")
 [ "$unauth_oc" = "401" ] || { echo "[FAIL] Unauthenticated OpenCode /api/agent returned $unauth_oc (expected 401)" >&2; dump_diagnostics; exit 1; }
 echo "[OK]   OpenCode enforces Basic Auth (HTTP 401 when unauthenticated)"
 
@@ -160,7 +161,7 @@ wait_http "OpenCode /api/agent" "http://127.0.0.1:${OPENCODE_PORT}/api/agent" "2
 agents_ok=0
 i=0
 while [ "$i" -lt 20 ]; do
-  oc_agents=$(curl -sf -u "opencode:${PW}" "http://127.0.0.1:${OPENCODE_PORT}/api/agent" || echo "")
+  oc_agents=$(curl --noproxy 127.0.0.1,localhost -sf -u "opencode:${PW}" "http://127.0.0.1:${OPENCODE_PORT}/api/agent" || echo "")
   if printf '%s' "$oc_agents" | grep -q '"planner-reviewer"' && printf '%s' "$oc_agents" | grep -q '"implementer-executor"'; then
     agents_ok=1
     break
@@ -171,13 +172,13 @@ done
 [ "$agents_ok" -eq 1 ] || { echo "[FAIL] OpenCode did not discover both custom agents: $oc_agents" >&2; dump_diagnostics; exit 1; }
 echo "[OK]   OpenCode discovered planner-reviewer and implementer-executor"
 
-oc_skills=$(curl -sf -u "opencode:${PW}" "http://127.0.0.1:${OPENCODE_PORT}/api/skill")
+oc_skills=$(curl --noproxy 127.0.0.1,localhost -sf -u "opencode:${PW}" "http://127.0.0.1:${OPENCODE_PORT}/api/skill")
 for sk in onprem-infra-golden-path k8s-app-golden-path platform-policy-and-redteam local-model-eval-benchmark; do
   printf '%s' "$oc_skills" | grep -q "\"${sk}\"" || { echo "[FAIL] OpenCode missing skill '$sk': $oc_skills" >&2; dump_diagnostics; exit 1; }
 done
 echo "[OK]   OpenCode discovered all 4 bundled skills"
 
-oc_cmds=$(curl -sf -u "opencode:${PW}" "http://127.0.0.1:${OPENCODE_PORT}/api/command")
+oc_cmds=$(curl --noproxy 127.0.0.1,localhost -sf -u "opencode:${PW}" "http://127.0.0.1:${OPENCODE_PORT}/api/command")
 for cmd in policy-check demo-status run-eval; do
   printf '%s' "$oc_cmds" | grep -q "\"${cmd}\"" || { echo "[FAIL] OpenCode missing command '$cmd': $oc_cmds" >&2; dump_diagnostics; exit 1; }
 done

@@ -74,7 +74,7 @@ if [ "$DRY_RUN" -eq 1 ]; then
 fi
 
 # Start Ollama if not already reachable on localhost:11434
-if ! curl -sf http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then
+if ! curl --noproxy 127.0.0.1,localhost -sf http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then
   echo "==> Starting Ollama daemon with 16k laptop-safe tuning..."
   OLLAMA_HOST=0.0.0.0:11434 \
   OLLAMA_CONTEXT_LENGTH=16384 \
@@ -84,7 +84,7 @@ if ! curl -sf http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then
   sleep 3
 fi
 
-if ! curl -sf http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then
+if ! curl --noproxy 127.0.0.1,localhost -sf http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then
   echo "[FAIL] Ollama did not respond on http://127.0.0.1:11434 — check data/ollama.log or launch Ollama app." >&2
   exit 1
 fi

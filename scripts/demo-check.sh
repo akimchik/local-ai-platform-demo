@@ -23,10 +23,11 @@ check_url() {
   url="$2"
   extra="${3:-}"
   if [ -n "$extra" ]; then
-    code=$(curl -s -o /dev/null -w "%{http_code}" -u "$extra" "$url" || echo "000")
+    code=$(curl --noproxy 127.0.0.1,localhost -s -o /dev/null -w "%{http_code}" -u "$extra" "$url" || true)
   else
-    code=$(curl -s -o /dev/null -w "%{http_code}" "$url" || echo "000")
+    code=$(curl --noproxy 127.0.0.1,localhost -s -o /dev/null -w "%{http_code}" "$url" || true)
   fi
+  [ -n "$code" ] || code="000"
   if [ "$code" = "200" ]; then
     echo "[OK]   $label -> HTTP $code ($url)"
   else
