@@ -25,39 +25,51 @@ Open `http://localhost:4011` in your browser (use a fresh/Incognito window only 
 
 ## High-Level Local Configuration Schema
 
-```text
-[Engineer Browser / CLI]  ──Basic Auth (opencode:<OPENCODE_SERVER_PASSWORD>)──►  :4011
-         │
-         ▼
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│ demo-opencode (OpenCode 2.0.0 Alpine + pty-shim)  [Docker: local_ai_platform_demo_net] │
-│  • Config:  workspace/opencode.json  +  workspace/.opencode/{agents,skills,commands} │
-│  • Agents:  planner-reviewer (read-only gatekeeper) ◄──workflow.md──► implementer-executor (effect: ask) │
-│  • SecOps:  deny-before-allow permissions (blocks *.env*, **/proc/**, env, printenv)  │
-└───────────────┬───────────────────────────────────────────┬─────────────────────┘
-                │ OpenAI API (Bearer <LITELLM_MASTER_KEY>)  │ Streamable HTTP JSON-RPC 2.0
-                │ Primary:  http://litellm:4000/v1          │ (Bearer <PLATFORM_MCP_TOKEN>)
-                │ Fallback: http://host.docker.internal:11434/v1
-                ▼                                           ▼
-┌──────────────────────────────────────┐      ┌───────────────────────────────────┐
-│ demo-litellm-gateway  [:4000]        │      │ demo-platform-mcp  [:8080]        │
-│  • Config: gateway/litellm_config.yaml      │  • Stdlib Python 3 (mcp_core.py)  │
-│  • Aliases:                          │      │  • Server key: platform           │
-│    - local-coder ─► ollama_chat/     │      │  • Tools: list_teams,             │
-│      qwen3-coder:30b (30B-A3B MoE,   │      │    list_resources, get_tags,      │
-│      3.3B active, num_ctx: 16384)    │      │    validate_golden_path,          │
-│    - local-fast  ─► ollama_chat/     │      │    trigger_pipeline_dry_run,      │
-│      llama3.1:latest (8B, 4.9 GB,    │      │    create_ticket                  │
-│      num_ctx: 16384)                 │      │  • State: catalog.json (ro) +     │
-│                                      │      │    mcp_runtime volume (calls.jsonl)│
-└───────────────┬──────────────────────┘      └───────────────────────────────────┘
-                │ HTTP (:11434 via OLLAMA_API_BASE)
-                ▼
-┌─────────────────────────────────────────────────────────────────────────────────┐
-│ Host Ollama Engine (Apple Silicon Metal GPU)  [:11434]                          │
-│  • Tuning: OLLAMA_FLASH_ATTENTION=1, OLLAMA_KV_CACHE_TYPE=q8_0, num_ctx=16384   │
-│  • 32 GB Mac: qwen3-coder:30b (~20 GB VRAM) | 16–24 GB Mac: llama3.1 (~5.5 GB)  │
-└─────────────────────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+    Client["Engineer Browser / CLI"]
+
+    subgraph DockerNet["Docker Bridge Network: local_ai_platform_demo_net"]
+        direction TB
+        OC["demo-opencode (:4011)\nOpenCode 2.0.0 + Alpine PTY Shim\nworkspace/opencode.json"]
+
+        subgraph Agents["Dual Agents (workspace/.opencode/agents/)"]
+            direction LR
+            PR["planner-reviewer\nRead-Only Gatekeeper"]
+            IE["implementer-executor\nScoped Builder (effect: ask)"]
+            PR <-->|"workflow.md"| IE
+        end
+
+        GW["demo-litellm-gateway (:4000)\ngateway/litellm_config.yaml\nlocal-coder & local-fast"]
+        MCP["demo-platform-mcp (:8080)\nMCP Server: platform (Python 3 Stdlib)\ncatalog.json + mcp_runtime/calls.jsonl"]
+
+        OC --> PR
+        OC --> IE
+        OC -->|"Bearer LITELLM_MASTER_KEY"| GW
+        OC -->|"Bearer PLATFORM_MCP_TOKEN"| MCP
+    end
+
+    subgraph Host["Host Machine (Apple Silicon / Metal GPU)"]
+        Ollama["Host Ollama (:11434)\nqwen3-coder:30b (30B-A3B MoE, 3.3B active)\nllama3.1:latest (8B, 4.9 GB fallback)\nnum_ctx: 16384 | Flash Attn | q8_0 KV"]
+    end
+
+    Client -->|"Basic Auth (:4011)"| OC
+    GW -->|"OLLAMA_API_BASE"| Ollama
+    OC -.->|"Direct fallback"| Ollama
+
+    classDef client fill:#1e293b,stroke:#64748b,stroke-width:1.5px,color:#f8fafc
+    classDef runtime fill:#0f172a,stroke:#38bdf8,stroke-width:1.5px,color:#f8fafc
+    classDef agent fill:#1e1b4b,stroke:#818cf8,stroke-width:1.5px,color:#eef2ff
+    classDef gateway fill:#172554,stroke:#60a5fa,stroke-width:1.5px,color:#eff6ff
+    classDef mcp fill:#064e3b,stroke:#34d399,stroke-width:1.5px,color:#ecfdf5
+    classDef host fill:#451a03,stroke:#fbbf24,stroke-width:1.5px,color:#fffbeb
+
+    class Client client
+    class OC runtime
+    class PR,IE agent
+    class GW gateway
+    class MCP mcp
+    class Ollama host
 ```
 
 | Layer | Service / Host | Port | Config Source | Auth / Guardrail |
