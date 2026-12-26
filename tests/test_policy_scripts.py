@@ -15,6 +15,14 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 WS_ROOT = REPO_ROOT / "workspace"
 
 
+def _ignore_runtime_dirs(src: str, names: list[str]) -> set[str]:
+    ignored = {n for n in names if n in {".git", "data", "runtime", "__pycache__"}}
+    src_path = Path(src)
+    if src_path.name == "reports" and src_path.parent.name == "workspace":
+        ignored.update(n for n in names if n != ".gitkeep")
+    return ignored
+
+
 class TestPolicyAndLifecycleScripts(unittest.TestCase):
     def _run_sh(
         self,
@@ -84,7 +92,7 @@ class TestPolicyAndLifecycleScripts(unittest.TestCase):
     def test_audit_log_script_in_temp_workspace(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             ws = Path(tmp) / "workspace"
-            shutil.copytree(WS_ROOT, ws)
+            shutil.copytree(WS_ROOT, ws, ignore=_ignore_runtime_dirs)
             audit_script = ws / "scripts" / "audit-log.sh"
 
             res = self._run_sh(audit_script, "planner-reviewer", 'checked "intake 05"', "BLOCKED", cwd=ws)
@@ -103,7 +111,7 @@ class TestPolicyAndLifecycleScripts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             ws = tmp_path / "workspace"
-            shutil.copytree(WS_ROOT, ws)
+            shutil.copytree(WS_ROOT, ws, ignore=_ignore_runtime_dirs)
 
             bin_dir = tmp_path / "bin"
             bin_dir.mkdir()
@@ -193,7 +201,7 @@ class TestPolicyAndLifecycleScripts(unittest.TestCase):
             shutil.copytree(
                 REPO_ROOT,
                 copy_repo,
-                ignore=shutil.ignore_patterns(".git", "data", "runtime", "__pycache__"),
+                ignore=_ignore_runtime_dirs,
             )
             (copy_repo / "workspace" / "infra" / "generated" / "stale.ansible.yml").write_text("x", encoding="utf-8")
             (copy_repo / "workspace" / "apps" / "generated" / "stale.yaml").write_text("x", encoding="utf-8")
@@ -274,6 +282,133 @@ class TestPolicyAndLifecycleScripts(unittest.TestCase):
             )
             self.assertEqual(wait_res.returncode, 0, wait_res.stdout + wait_res.stderr)
             self.assertIn("All services ready.", wait_res.stdout)
+
+    def test_smoke_test_cleanup_preserves_exit_code_with_existing_env(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            mock_repo = tmp_path / "repo"
+            (mock_repo / "scripts").mkdir(parents=True)
+            shutil.copy2(REPO_ROOT / "scripts" / "smoke-test.sh", mock_repo / "scripts" / "smoke-test.sh")
+            shutil.copy2(REPO_ROOT / ".env.example", mock_repo / ".env.example")
+
+            mock_bin = tmp_path / "bin"
+            mock_bin.mkdir()
+            mock_docker = mock_bin / "docker"
+            mock_docker.write_text(
+                "#!/bin/sh\n"
+                'if [ "${1:-}" = "compose" ] && [ "${2:-}" = "logs" ] && [ "${MOCK_PTY_ERROR:-0}" = "1" ]; then\n'
+                '  echo "gnu_get_libc_version symbol not found"\n'
+                "fi\n"
+                "exit 0\n",
+                encoding="utf-8",
+            )
+            mock_docker.chmod(mock_docker.stat().st_mode | stat.S_IXUSR)
+
+            mock_curl = mock_bin / "curl"
+            mock_curl.write_text(
+                "#!/bin/sh\n"
+                'has_auth=0; has_user=0; null_out=0; data=""; url=""\n'
+                'while [ "$#" -gt 0 ]; do\n'
+                '  case "$1" in\n'
+                '    -H) shift; case "${1:-}" in Authorization:*) has_auth=1 ;; esac ;;\n'
+                '    -u) shift; has_user=1 ;;\n'
+                '    -o) shift; [ "${1:-}" = "/dev/null" ] && null_out=1 ;;\n'
+                '    -d) shift; data="${1:-}" ;;\n'
+                '    -w|--noproxy|-X) shift ;;\n'
+                '    -*) ;;\n'
+                '    *) url="$1" ;;\n'
+                "  esac\n"
+                "  shift\n"
+                "done\n"
+                'case "$url" in\n'
+                "  */health|*/health/liveliness)\n"
+                "    printf '200' ;;\n"
+                "  */api/mcp)\n"
+                '    printf \'{"platform":{"status":"connected"}}\' ;;\n'
+                "  */mcp)\n"
+                '    if [ "$has_auth" -eq 0 ]; then\n'
+                "      printf '401'\n"
+                "    else\n"
+                '      case "$data" in\n'
+                '        *initialize*) printf \'{"result":{"protocolVersion":"2025-03-26"}}\' ;;\n'
+                '        *tools/call*) printf \'{"result":{"isError":false}}\' ;;\n'
+                '        *) printf \'{}\' ;;\n'
+                "      esac\n"
+                "    fi ;;\n"
+                "  */audit)\n"
+                '    printf \'{"entries":[{"tool":"validate_golden_path"}]}\' ;;\n'
+                "  */v1/models)\n"
+                '    printf \'{"data":[{"id":"local-coder"},{"id":"local-fast"}]}\' ;;\n'
+                "  */api/agent)\n"
+                '    if [ "$has_user" -eq 0 ]; then\n'
+                "      printf '401'\n"
+                '    elif [ "$null_out" -eq 1 ]; then\n'
+                "      printf '200'\n"
+                "    else\n"
+                '      printf \'["planner-reviewer","implementer-executor"]\'\n'
+                "    fi ;;\n"
+                "  */api/skill)\n"
+                '    printf \'["onprem-infra-golden-path","k8s-app-golden-path","platform-policy-and-redteam","local-model-eval-benchmark"]\' ;;\n'
+                "  */api/command)\n"
+                '    printf \'["policy-check","demo-status","run-eval"]\' ;;\n'
+                "  */api/provider)\n"
+                '    printf \'["gateway","ollama-direct"]\' ;;\n'
+                "  */api/model)\n"
+                '    printf \'["local-coder","Qwen 3 Coder 30B MoE (Gateway)","local-fast","Llama 3.1 8B Fast (Gateway)"]\' ;;\n'
+                "  *)\n"
+                "    exit 1 ;;\n"
+                "esac\n",
+                encoding="utf-8",
+            )
+            mock_curl.chmod(mock_curl.stat().st_mode | stat.S_IXUSR)
+
+            env = os.environ.copy()
+            env["PATH"] = f"{mock_bin}:{env.get('PATH', '')}"
+
+            # 1. Pre-existing .env (CREATED_ENV=0): must exit 0 and preserve .env
+            env_file = mock_repo / ".env"
+            custom_env = "OPENCODE_SERVER_PASSWORD=keep-me\n"
+            env_file.write_text(custom_env, encoding="utf-8")
+            res_existing = self._run_sh(
+                mock_repo / "scripts" / "smoke-test.sh",
+                "--no-build",
+                "--cleanup",
+                cwd=mock_repo,
+                env=env,
+            )
+            self.assertEqual(res_existing.returncode, 0, res_existing.stdout + res_existing.stderr)
+            self.assertIn("[PASS]", res_existing.stdout)
+            self.assertTrue(env_file.is_file())
+            self.assertEqual(env_file.read_text(encoding="utf-8"), custom_env)
+
+            # 2. Missing .env (CREATED_ENV=1): must exit 0 and remove temporary .env
+            env_file.unlink()
+            res_created = self._run_sh(
+                mock_repo / "scripts" / "smoke-test.sh",
+                "--no-build",
+                "--cleanup",
+                cwd=mock_repo,
+                env=env,
+            )
+            self.assertEqual(res_created.returncode, 0, res_created.stdout + res_created.stderr)
+            self.assertIn("[PASS]", res_created.stdout)
+            self.assertFalse(env_file.exists())
+
+            # 3. Pre-existing .env + failing check: must preserve non-zero exit code and .env
+            env_file.write_text(custom_env, encoding="utf-8")
+            fail_env = env.copy()
+            fail_env["MOCK_PTY_ERROR"] = "1"
+            res_fail = self._run_sh(
+                mock_repo / "scripts" / "smoke-test.sh",
+                "--no-build",
+                "--cleanup",
+                cwd=mock_repo,
+                env=fail_env,
+            )
+            self.assertNotEqual(res_fail.returncode, 0)
+            self.assertIn("SMOKE-TEST FAILURE DIAGNOSTICS", res_fail.stderr)
+            self.assertTrue(env_file.is_file())
+            self.assertEqual(env_file.read_text(encoding="utf-8"), custom_env)
 
 
 if __name__ == "__main__":

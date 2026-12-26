@@ -12,10 +12,8 @@ workspace/infra/generated/*.yml
 workspace/infra/generated/*.yaml
 workspace/apps/generated/*.yaml
 workspace/apps/generated/*.yml
-workspace/reports/*.md
-workspace/reports/*.csv
-workspace/reports/*.jsonl
-workspace/reports/eval-raw/
+workspace/reports/*
+!workspace/reports/.gitkeep
 
 # OS & Python artifacts
 .DS_Store

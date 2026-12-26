@@ -51,7 +51,9 @@ cleanup() {
   if [ "$CLEANUP" -eq 1 ]; then
     echo "==> Cleaning up smoke-test containers and runtime state..."
     docker compose down -v --remove-orphans >/dev/null 2>&1 || true
-    [ "$CREATED_ENV" -eq 1 ] && rm -f .env
+    if [ "$CREATED_ENV" -eq 1 ]; then
+      rm -f .env
+    fi
   fi
 }
 
@@ -64,10 +66,12 @@ dump_diagnostics() {
 
 on_exit() {
   rc=$?
+  trap - EXIT
   if [ "$rc" -ne 0 ]; then
     dump_diagnostics
   fi
   cleanup
+  exit "$rc"
 }
 
 trap on_exit EXIT
