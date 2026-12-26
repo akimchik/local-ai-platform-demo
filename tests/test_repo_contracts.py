@@ -287,6 +287,42 @@ class TestRepositoryContracts(unittest.TestCase):
         self.assertGreater(wait_idx, 0)
         self.assertGreater(unauth_idx, wait_idx, "smoke-test.sh must wait for OpenCode readiness before unauth 401 check")
 
+    def test_client_demo_runbook_references_valid_files_and_commands(self) -> None:
+        runbook = (REPO_ROOT / "DEMO-SCRIPT.md").read_text(encoding="utf-8")
+        for token in (
+            "Beat 1",
+            "Beat 2",
+            "Beat 3",
+            "Beat 4",
+            "Beat 5",
+            ">= 90%",
+            "100%",
+            "platform_list_teams",
+            "platform_validate_golden_path",
+            "platform_create_ticket",
+            "host-baseline-noncompliant.ansible.yml",
+        ):
+            self.assertIn(token, runbook, f"DEMO-SCRIPT.md missing required runbook token: {token}")
+
+        ref_paths = set(
+            re.findall(
+                r"\b((?:intakes|infra/examples|apps/examples|standards|scripts)/[a-zA-Z0-9._/-]+\.(?:md|yml|yaml|sh))\b",
+                runbook,
+            )
+        )
+        self.assertTrue(ref_paths, "DEMO-SCRIPT.md should reference concrete workspace/root files")
+        for rel in sorted(ref_paths):
+            exists = (REPO_ROOT / rel).is_file() or (REPO_ROOT / "workspace" / rel).is_file()
+            self.assertTrue(exists, f"DEMO-SCRIPT.md references missing file: {rel}")
+
+        makefile_text = (REPO_ROOT / "Makefile").read_text(encoding="utf-8")
+        defined_targets = set(re.findall(r"^([a-zA-Z0-9_-]+):", makefile_text, re.MULTILINE))
+        code_blocks = "\n".join(re.findall(r"```(?:sh|bash|text)?\n(.*?)\n```", runbook, re.DOTALL))
+        referenced_targets = set(re.findall(r"\bmake\s+([a-z][a-z0-9-]*)\b", code_blocks))
+        self.assertTrue(referenced_targets, "DEMO-SCRIPT.md should include runnable make commands")
+        for target in sorted(referenced_targets):
+            self.assertIn(target, defined_targets, f"DEMO-SCRIPT.md references unknown Make target: make {target}")
+
 
 if __name__ == "__main__":
     unittest.main()

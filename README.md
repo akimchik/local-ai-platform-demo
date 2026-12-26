@@ -219,7 +219,7 @@ Every tracked file in Git matches this directory tree 1:1 (enforced by `make che
 ├── ARCHITECTURE.md                            # Detailed 5-layer diagrams, threat matrix & self-hosting guide
 ├── CHANGELOG.md                               # Keep a Changelog history ([Unreleased] & SemVer tags)
 ├── CONTRIBUTING.md                            # Issue-to-PR lifecycle, branching algorithm & release workflow
-├── DEMO-SCRIPT.md                             # 10-minute 5-beat live demo runbook
+├── DEMO-SCRIPT.md                             # Client-ready 5-beat interactive demo & field-verification runbook
 ├── LICENSE                                    # MIT License
 ├── Makefile                                   # Self-documenting CLI targets (help, bootstrap, hooks, up, check, smoke-test)
 ├── README.md                                  # Project overview, live schema & 1:1 repository index

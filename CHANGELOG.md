@@ -7,6 +7,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and
 ## [Unreleased]
 
 ### Added
+- Client-ready 5-beat interactive demo and field-verification runbook in `DEMO-SCRIPT.md` (single-model multi-role guidance, pre-flight checklist, copy-pasteable MCP + approval gate + Ansible code review + prompt-injection prompts, client acceptance scorecard, and troubleshooting table) enforced by `test_client_demo_runbook_references_valid_files_and_commands` in `tests/test_repo_contracts.py`.
 - Pre-commit and commit-msg hook suite (`.pre-commit-config.yaml`, `make hooks`, `make pre-commit`, `scripts/bootstrap.sh`) enforcing YAML/JSON checks, whitespace/EOF/private-key/home-path hygiene, POSIX `sh -n`, Conventional Commits, and `sh scripts/verify.sh` locally and in GitHub Actions (both PRs and post-PR pushes).
 - Mermaid-based High-Level Local Configuration Schema and indented tree-style `Repository Structure` in `README.md`, validated dynamically against live config files and `git ls-files` inside `tests/test_repo_contracts.py`.
 - Self-documenting `make` / `make help` default target (`Makefile`) listing every operational, verification, and lifecycle command.
